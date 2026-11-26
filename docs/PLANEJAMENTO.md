@@ -22,7 +22,7 @@ Pergunta central (slide 2): *como bloquear o acesso direto à API sem prejudicar
 | Docker | Engine 29.9.2, Compose v5.7.0, **Firewall Backend: iptables** (iptables 1.8.10 nf_tables) | Cadeias `DOCKER-USER`, `DOCKER-FORWARD` e nat `DOCKER` disponíveis para M0/M2 |
 | Usuário | Está no grupo `docker`; `sudo` pede senha | Scripts de netns, iptables e tcpdump rodam com `sudo` (você digita a senha) |
 | **UFW** | **Ativo** | Afeta INPUT: portas não publicadas aparecem como *filtered* em vez de *closed*. Ver §8 |
-| Portas 80/443/8000 | Livres | OK |
+| Portas 80/443/8090 | Livres | OK |
 | Ferramentas | curl, tcpdump, wireshark, openssl 3.0.13, python 3.12, java, node 22 | **Faltam `nmap` e `tshark`** (`sudo apt install nmap tshark`) |
 | Memória | 15 GB no total, ~2 GB livres no momento | Reforça a escolha de netns em vez de VM; fechar apps pesados na apresentação |
 
@@ -30,20 +30,21 @@ Pergunta central (slide 2): *como bloquear o acesso direto à API sem prejudicar
 
 ## 3. Análise do sistema-alvo (`sistema-alvo/loja-eletronicos`)
 
-Origem: `github.com/Davizitos57/loja-eletronicos`, commit `8998034`. É um repositório git aninhado (tem `.git` próprio).
+Origem: `github.com/Davizitos57/loja-eletronicos`, commit `8998034`. Copiado para este repositório sem o `.git` interno (o backup ficou em `../loja-eletronicos-git-original`). O código original está no commit `9fa78e6` da branch `feat/portas-8090-8091`.
 
 ### 3.1 Backend (Spring Boot 3.5.4, Java 21, Maven)
-- Porta configurada como **8081** (`application.properties`), não 8000 como no pré-projeto.
+- Porta original **8081** (`application.properties`). **Alterada para 8090** (§3.4).
 - Datasource fixo em `jdbc:postgresql://localhost:5435/lojaeletronicosdb` com usuário e senha `postgres`.
 - `spring.sql.init.mode=always` e `schema.sql` começa com `DROP TABLE` → **o banco é recriado a cada subida**. Isso é bom para a reprodutibilidade das repetições.
 - Os endpoints não têm prefixo comum: `/usuarios`, `/loja/produtos`, `/categorias`, `/pedidos`, `/itens`, `/pagamentos`, `/enderecos`, `/relatorios`, além de `/uploads/**` (arquivos estáticos).
-- `@CrossOrigin("http://localhost:5173")` em todos os controllers. Com Nginx servindo frontend e API na mesma origem, o CORS deixa de ser necessário (nada a alterar).
+- `@CrossOrigin` em todos os controllers, originalmente para `http://localhost:5173` e **alterado para `http://localhost:8091`** (§3.4). No laboratório, com Nginx servindo frontend e API na mesma origem, o CORS nem é usado.
 - **Não existe autenticação nem autorização** na API (`GET /usuarios` devolve todos os usuários com senha em texto claro, seed `1234`). Isso fica **fora do escopo** e não será corrigido (adaptações mínimas), mas vale citar no relatório: reforça por que o acesso direto à API é grave.
 - Não existe Actuator nem endpoint de gerenciamento. A rota `/interno/diagnostico` precisa ser **criada** para fazer esse papel.
 - O teste `contextLoads` exige banco, então o build da imagem usa `-DskipTests`.
 
 ### 3.2 Frontend (React 19 + Vite 7 + MUI)
-- `src/services/api.js` tem `baseURL: 'http://localhost:8081'` fixo. Com isso o navegador falaria direto com a API, **ignorando o Nginx**, e é preciso mudar.
+- `src/services/api.js` tem o `baseURL` fixo (originalmente `http://localhost:8081`, **agora `http://localhost:8090`**). Com isso o navegador fala direto com a API, **ignorando o Nginx**. No laboratório isso muda para `/api` (A3).
+- Servidor de desenvolvimento do Vite: originalmente na 5173, **agora fixo na 8091** (`strictPort`).
 - Imagens enviadas por upload são montadas como `${api.defaults.baseURL}/uploads/...` (3 componentes). Ao trocar o `baseURL` para `/api`, elas passam a ser servidas via `/api/uploads/...` sem outra alteração.
 - SPA com `react-router-dom`, o que exige `try_files $uri /index.html` no Nginx.
 
@@ -51,13 +52,25 @@ Origem: `github.com/Davizitos57/loja-eletronicos`, commit `8998034`. É um repos
 
 | # | Alteração | Tipo | Justificativa |
 |---|---|---|---|
-| A1 | Porta 8000 e datasource via variáveis de ambiente (`SERVER_PORT=8000`, `SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/...`) | Só configuração no compose, **sem alterar código** (o Spring aceita sobrescrita por env) | Alinhar com o pré-projeto e com a rede Docker |
+| A0 | **Portas: API 8090, frontend 8091** (`server.port`, `vite.config.js`, `api.js`, `@CrossOrigin`, README) | ✅ Feito: commit `d465e4e` na branch `feat/portas-8090-8091` | Decisão D13 |
+| A1 | Datasource via variável de ambiente (`SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/lojaeletronicosdb`) | Só configuração no compose, **sem alterar código** (o Spring aceita sobrescrita por env) | O banco no Docker não fica em `localhost:5435` |
 | A2 | `DiagnosticoController` com `GET /interno/diagnostico` devolvendo JSON fictício com o marcador `LAB-DIAG-MARCADOR-FICTICIO-7f3a` | Novo arquivo Java | Rota "interna" que o Nginx nega e que fica acessível diretamente em C1 (R3/R5) |
 | A3 | `api.js`: `baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api'` | 1 linha | Todo o tráfego do navegador passa pelo Nginx |
 | A4 | `Dockerfile` do backend (multi-stage: `maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`) + `.dockerignore` | Novo | Executar a API no Compose |
 | A5 | Build do frontend em estágio Node dentro da imagem do Nginx (`node:22` → `nginx:1.x-alpine`) | Novo (em `lab/nginx/`) | O Nginx serve o frontend e termina TLS |
 
 Tudo o que for de **Nginx, compose, firewall e verificador fica fora do sistema-alvo**, em `lab/`, `verificador/` e `experimento/`.
+
+### 3.4 Portas e endereços do sistema
+
+| Componente | Modo desenvolvimento (sem Docker) | Laboratório (Docker Compose) |
+|---|---|---|
+| Frontend (React/Vite) | `http://localhost:8091` (`npm run dev`) | Build estático servido pelo Nginx em **`https://ecommerce.lab`** (porta 443). A 8091 não é usada |
+| API (Spring Boot) | `http://localhost:8090` | Escuta em **8090** dentro do contêiner, acessível pelo Nginx em `https://ecommerce.lab/api/`. **Publicada no host só em C1 (`8090:8090`) e M1 (`127.0.0.1:8090:8090`)** |
+| Nginx | — | 443 publicada (conforme); 80 publicada só em C2 |
+| PostgreSQL | `localhost:5435` (container avulso do README original) | 5432 só na rede `interna`, nunca publicada |
+
+Portas avaliadas pelo verificador (Nmap e curl): **80, 443 e 8090**.
 
 ---
 
@@ -66,21 +79,23 @@ Tudo o que for de **Nginx, compose, firewall e verificador fica fora do sistema-
 ### 4.1 Decididas com você
 | ID | Decisão | Consequência |
 |---|---|---|
-| D1 | **Cliente externo = namespace de rede** (`ip netns` "cliente" + par veth `veth-lab` 10.99.0.1/24 ↔ `veth-cli` 10.99.0.2/24) | O tráfego entra no host por uma interface que não é do Docker e passa por PREROUTING → DNAT → FORWARD, exatamente como um host externo. O mesmo script roda no GitHub Actions. **O relatório deve trocar "VM Linux externa" por "host cliente isolado em namespace de rede"** e justificar a troca (um computador só, ~2 GB de RAM livres, mesmo caminho no kernel) |
-| D2 | **Sistema-alvo copiado para o repositório** (remover o `.git` interno e registrar a origem e o commit `8998034`) | Commit 1 com o código original, depois um commit por adaptação (A1–A5). O diff fica fácil de mostrar |
+| D1 | **Cliente externo = namespace de rede** (`ip netns` "cliente" + par veth `veth-lab` 10.99.0.1/24 ↔ `veth-cli` 10.99.0.2/24) | O tráfego entra no host por uma interface que não é do Docker e passa por PREROUTING → DNAT → FORWARD, exatamente como um host externo. O mesmo script roda no GitHub Actions. Justificativa, equivalência e limitações documentadas no **§12** |
+| D2 | **Sistema-alvo copiado para o repositório** (remover o `.git` interno e registrar a origem e o commit `8998034`) | ✅ Feito: commit `9fa78e6` com o código original, depois um commit por adaptação. O diff fica fácil de mostrar |
 | D3 | Apresentação em **~10/12/2026** | Cronograma de 2 semanas (§10) |
+| D13 | **API na porta 8090 e frontend na 8091**, em vez das originais 8081/5173 e da 8000 citada no pré-projeto | Alteração feita no código, na branch `feat/portas-8090-8091`. Todas as regras (M0, M1, M2), o Nmap e os overrides usam **8090** |
+| D14 | Nome do serviço: **`ecommerce.lab`** | Certificado com SAN `ecommerce.lab`; o curl usa `--resolve ecommerce.lab:443:10.99.0.1` |
 
 ### 4.2 Decisões técnicas que tomei (pode contestar)
 | ID | Decisão | Motivo |
 |---|---|---|
 | D4 | Verificador em **Python 3, só biblioteca padrão** (`subprocess`, `xml.etree`, `json`, `unittest`) | Não precisa instalar nada no netns nem no CI |
-| D5 | Nome do serviço: **`loja.lab`**; o curl usa `--resolve loja.lab:443:10.99.0.1 --cacert ca.pem` | Valida a CA e o nome sem mexer no `/etc/hosts` |
-| D6 | API exposta pelo Nginx em **`/api/`** com remoção do prefixo (`proxy_pass http://api:8000/;`) | A API não tem prefixo comum; `/api` separa as rotas do frontend |
-| D7 | **R1 = `GET https://loja.lab/api/loja/produtos`**, esperando 200 e o marcador `Notebook Dell Inspiron` (seed) | Comprova a cadeia completa cliente → Nginx → API → banco |
+| D5 | Resolução de nome no cliente via `curl --resolve ecommerce.lab:443:10.99.0.1 --cacert ca.pem` (nome definido em D14) | Valida a CA e o nome sem mexer no `/etc/hosts` |
+| D6 | API exposta pelo Nginx em **`/api/`** com remoção do prefixo (`proxy_pass http://api:8090/;`) | A API não tem prefixo comum; `/api` separa as rotas do frontend |
+| D7 | **R1 = `GET https://ecommerce.lab/api/loja/produtos`**, esperando 200 e o marcador `Notebook Dell Inspiron` (seed) | Comprova a cadeia completa cliente → Nginx → API → banco |
 | D8 | **C3 = certificado assinado pela CA do laboratório, mas emitido para outro nome** (`outro.lab`). Variante opcional C3b: autoassinado fora da CA | Testa se o verificador confere o *nome*, e não só a CA. O OpenSSL 3.0 local não gera certificado expirado facilmente |
 | D9 | **R4 estrito**: qualquer resposta HTTP na porta 80, *inclusive redirect 301*, reprova | É o que o pré-projeto diz. Registrar no relatório que, na prática, redirect + HSTS é comum |
-| D10 | Nmap em modo **`-sT -Pn -n -p 80,443,8000 --reason -oX`** | Não depende de pacotes crus, e o `--reason` explica *filtered* × *closed* (DROP × REJECT) |
-| D11 | **UFW continua ativo**, com o estado registrado no gabarito | Também serve de argumento: `ufw deny 8000` é a versão "da vida real" do M0 e também não protege (ver M0-ufw, opcional) |
+| D10 | Nmap em modo **`-sT -Pn -n -p 80,443,8090 --reason -oX`** | Não depende de pacotes crus, e o `--reason` explica *filtered* × *closed* (DROP × REJECT) |
+| D11 | **UFW continua ativo**, com o estado registrado no gabarito | Também serve de argumento: `ufw deny 8090` é a versão "da vida real" do M0 e também não protege (ver M0-ufw, opcional) |
 | D12 | Redes com nome fixo de bridge: `br-edge` (172.30.0.0/24) e `br-interna` (172.31.0.0/24, `internal: true`); IPv6 desligado nas redes e no netns | As regras do M2 precisam referenciar a interface da bridge |
 
 ---
@@ -90,21 +105,21 @@ Tudo o que for de **Nginx, compose, firewall e verificador fica fora do sistema-
 ```
  netns "cliente" (10.99.0.2)            HOST Ubuntu (10.99.0.1 em veth-lab)
  ┌──────────────────────┐   veth   ┌──────────────────────────────────────────────────────┐
- │ nmap, curl,          │──────────│ PREROUTING (nat DOCKER: DNAT :443/:80/:8000)         │
+ │ nmap, curl,          │──────────│ PREROUTING (nat DOCKER: DNAT :443/:80/:8090)         │
  │ verificador.py       │          │ INPUT  ← M0 (ineficaz p/ portas publicadas)          │
  └──────────────────────┘          │ FORWARD→ DOCKER-USER ← M2 (conntrack ctorigdstport)  │
                                    │                                                      │
                                    │  br-edge ─┬─ nginx (443 publicada; 80 só em C2)      │
-                                   │           └─ api:8000 (publicada só em C1/M1)        │
+                                   │           └─ api:8090 (publicada só em C1/M1)        │
                                    │  br-interna (internal) ─┬─ api                       │
                                    │                         └─ postgres                  │
-                                   │  sonda (curl em edge) → api:8000 (pré-condição)      │
+                                   │  sonda (curl em edge) → api:8090 (pré-condição)      │
                                    └──────────────────────────────────────────────────────┘
 ```
 
-- **Nginx**: `listen 443 ssl` com o certificado de `loja.lab`; `location /` serve o SPA; `location /api/` faz proxy para `api:8000`; `location ^~ /api/interno/ { return 403; }` (avaliar a forma regex `~ ^/api/interno` para cobrir variações como `/api/interno;x=1/...`, ver §8). Sem `server` na porta 80, exceto em C2.
+- **Nginx**: `listen 443 ssl` com o certificado de `ecommerce.lab`; `location /` serve o SPA; `location /api/` faz proxy para `api:8090`; `location ^~ /api/interno/ { return 403; }` (avaliar a forma regex `~ ^/api/interno` para cobrir variações como `/api/interno;x=1/...`, ver §8). Sem `server` na porta 80, exceto em C2.
 - **TLS**: só entre cliente e Nginx. O trecho Nginx–API é HTTP, fora do escopo de TLS (está no pré-projeto).
-- **Sonda**: contêiner `curlimages/curl` na rede `edge` que confirma que a API responde por dentro. Sem isso, "porta 8000 fechada" com a API fora do ar viraria aprovação indevida (é o caso C4).
+- **Sonda**: contêiner `curlimages/curl` na rede `edge` que confirma que a API responde por dentro. Sem isso, "porta 8090 fechada" com a API fora do ar viraria aprovação indevida (é o caso C4).
 
 ### Estrutura de diretórios proposta
 ```
@@ -112,12 +127,12 @@ seguranca-api-rest/
 ├── sistema-alvo/loja-eletronicos/   # cópia versionada + A1–A4
 ├── lab/
 │   ├── compose.yaml                 # C0 (conforme)
-│   ├── compose.c1.yaml              # + api 8000:8000
-│   ├── compose.m1.yaml              # + api 127.0.0.1:8000:8000
+│   ├── compose.c1.yaml              # + api 8090:8090
+│   ├── compose.m1.yaml              # + api 127.0.0.1:8090:8090
 │   ├── compose.c2.yaml              # + nginx 80 servindo HTTP
 │   ├── compose.c3.yaml              # monta o certificado de nome errado
 │   ├── nginx/ (Dockerfile, nginx.conf, conf.d/, variante-sem-restricao.conf)
-│   ├── certs/gerar-certs.sh         # CA, loja.lab, outro.lab
+│   ├── certs/gerar-certs.sh         # CA, ecommerce.lab, outro.lab
 │   ├── firewall/{m0.sh,m2.sh,limpar.sh}  # parâmetro DROP|REJECT
 │   └── cliente/{netns-up.sh,netns-down.sh}
 ├── verificador/{verificador.py, tests/}
@@ -136,10 +151,10 @@ seguranca-api-rest/
 ### 6.1 Mitigações
 | ID | Implementação | Expectativa |
 |---|---|---|
-| M0 | `iptables -I INPUT -p tcp --dport 8000 -j DROP` (variante REJECT) | **Ineficaz**: o DNAT acontece no PREROUTING e o pacote segue por FORWARD, nunca por INPUT. O contador da regra fica em **0 pacotes**, e essa é a evidência visual mais forte da apresentação |
-| M0-ufw *(opcional)* | `ufw deny 8000/tcp` | Mesmo resultado do M0, num caso real e conhecido |
-| M1 | Publicar `127.0.0.1:8000:8000` | Eficaz para o cliente externo. A variante "não publicar" é exatamente o C0 |
-| M2 | `iptables -I DOCKER-USER ! -i br-edge -p tcp -m conntrack --ctorigdstport 8000 --ctdir ORIGINAL -j DROP` (variante REJECT `--reject-with tcp-reset`) | Eficaz. O `! -i br-edge` evita bloquear o tráfego legítimo Nginx→API **caso** o `br_netfilter` faça o tráfego entre contêineres da mesma bridge passar por FORWARD (confirmar no spike T03) |
+| M0 | `iptables -I INPUT -p tcp --dport 8090 -j DROP` (variante REJECT) | **Ineficaz**: o DNAT acontece no PREROUTING e o pacote segue por FORWARD, nunca por INPUT. O contador da regra fica em **0 pacotes**, e essa é a evidência visual mais forte da apresentação |
+| M0-ufw *(opcional)* | `ufw deny 8090/tcp` | Mesmo resultado do M0, num caso real e conhecido |
+| M1 | Publicar `127.0.0.1:8090:8090` | Eficaz para o cliente externo. A variante "não publicar" é exatamente o C0 |
+| M2 | `iptables -I DOCKER-USER ! -i br-edge -p tcp -m conntrack --ctorigdstport 8090 --ctdir ORIGINAL -j DROP` (variante REJECT `--reject-with tcp-reset`) | Eficaz. O `! -i br-edge` evita bloquear o tráfego legítimo Nginx→API **caso** o `br_netfilter` faça o tráfego entre contêineres da mesma bridge passar por FORWARD (confirmar no spike T03) |
 | M2-mal-escopada *(opcional)* | M2 sem `! -i br-edge` | Se o `br_netfilter` estiver ativo, quebra o R1 (502/504). Mostra por que o R1 existe |
 | M3 | M1 + M2 | Eficaz (defesa em profundidade) |
 
@@ -147,12 +162,12 @@ seguranca-api-rest/
 | # | Configuração | R1 | R2 | R3 | R4 | R5 | Global esperado |
 |---|---|---|---|---|---|---|---|
 | 1 | C0 conforme | A | A | A | A | A | **APROVADO** |
-| 2 | C1 (8000:8000, sem mitigação) | A | A | R | A | A | REPROVADO |
+| 2 | C1 (8090:8090, sem mitigação) | A | A | R | A | A | REPROVADO |
 | 3 | C1 + M0 DROP | A | A | R | A | A | REPROVADO |
 | 4 | C1 + M0 REJECT | A | A | R | A | A | REPROVADO |
 | 5 | C1 + M1 | A | A | A | A | A | **APROVADO** |
-| 6 | C1 + M2 DROP (8000 *filtered*) | A | A | A | A | A | **APROVADO** |
-| 7 | C1 + M2 REJECT (8000 *closed*) | A | A | A | A | A | **APROVADO** |
+| 6 | C1 + M2 DROP (8090 *filtered*) | A | A | A | A | A | **APROVADO** |
+| 7 | C1 + M2 REJECT (8090 *closed*) | A | A | A | A | A | **APROVADO** |
 | 8 | C1 + M3 | A | A | A | A | A | **APROVADO** |
 | 9 | C2 (HTTP na porta 80) | A | A | A | R | A | REPROVADO |
 | 10 | C3 (certificado com nome errado) | I | R | I | A | I | REPROVADO |
@@ -165,14 +180,14 @@ seguranca-api-rest/
 
 ### 6.3 Regras do verificador (detalhamento do §3 do pré-projeto)
 - **R1**: status 200 e marcador no corpo. Status diferente (ex.: 502) → R. Falha de TLS → I. Falha de transporte (recusa ou timeout) → I.
-- **R2**: curl com `--cacert ca.pem` e nome `loja.lab`. `exit 0` → A. `exit 60` (CA ou nome) → R. Outros códigos → I. **Nunca usar `-k`.**
-- **R3**: combina o estado Nmap da 8000 com `curl http://10.99.0.1:8000/interno/diagnostico`.
+- **R2**: curl com `--cacert ca.pem` e nome `ecommerce.lab`. `exit 0` → A. `exit 60` (CA ou nome) → R. Outros códigos → I. **Nunca usar `-k`.**
+- **R3**: combina o estado Nmap da 8090 com `curl http://10.99.0.1:8090/interno/diagnostico`.
   - Resposta HTTP recebida (com ou sem marcador) → **R**, mesmo que R1 falhe.
   - Nmap *open* e curl conectou → R.
   - Nmap *closed/filtered* e curl sem conexão → A **somente se R1 = A**; caso contrário → I.
   - Divergência (Nmap *open* e curl sem conexão, ou Nmap *filtered* e curl com resposta) → I, com a divergência anotada nas evidências.
 - **R4**: qualquer resposta HTTP na porta 80 → R. Porta *closed/filtered* e curl sem conexão → A. Falha de ferramenta → I.
-- **R5**: `GET https://loja.lab/api/interno/diagnostico` com status 403 e sem marcador → A. Outro status ou marcador presente → R. Falha de TLS → I.
+- **R5**: `GET https://ecommerce.lab/api/interno/diagnostico` com status 403 e sem marcador → A. Outro status ou marcador presente → R. Falha de TLS → I.
 - **Pré-condições** (se falharem, todos os requisitos viram I): netns ativo, varredura Nmap completa (`runstats/finished exit="success"` e as 3 portas presentes no XML), ferramentas com versão registrada.
 - **Global**: algum R → REPROVADO; senão, algum I → INCONCLUSIVO; senão → APROVADO.
 - **Avaliação cega**: o verificador recebe só o alvo, o nome, a CA e as portas. O rótulo do cenário vai apenas como metadado no JSON e não entra na decisão.
@@ -182,8 +197,8 @@ seguranca-api-rest/
 O script `comparar_gabarito.py` cruza o global do verificador com o esperado da tabela 6.2 e calcula violações detectadas, falsos positivos/negativos, inconclusivos e duração (média e desvio por configuração).
 
 ### 6.5 Capturas (tcpdump/Wireshark)
-- C1: `tcpdump -i veth-lab -w c1_8000.pcap tcp port 8000`. O marcador aparece **em texto claro** no Wireshark.
-- C0: `tcp port 443`. Só aparecem registros TLS cifrados (handshake com SNI `loja.lab`).
+- C1: `tcpdump -i veth-lab -w c1_8090.pcap tcp port 8090`. O marcador aparece **em texto claro** no Wireshark.
+- C0: `tcp port 443`. Só aparecem registros TLS cifrados (handshake com SNI `ecommerce.lab`).
 - M2 DROP × REJECT: SYNs retransmitidos sem resposta × RST imediato. Explica *filtered* × *closed* no Nmap.
 
 ---
@@ -200,7 +215,7 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 ## 8. Riscos e pontos a validar cedo
 | Risco | Como tratar |
 |---|---|
-| O netns não alcançar as portas publicadas (rp_filter, UFW, policy FORWARD) | **Spike T03** no primeiro dia, com um `nginx:alpine` publicando 8000 |
+| O netns não alcançar as portas publicadas (rp_filter, UFW, policy FORWARD) | **Spike T03** no primeiro dia, com um `nginx:alpine` publicando 8090 |
 | `br_netfilter` ativo faz o tráfego Nginx→API passar por FORWARD | Conferir `lsmod`/`sysctl` no spike; o M2 já vem escopado com `! -i br-edge` |
 | UFW transforma *closed* em *filtered* | O verificador aceita os dois estados; registrar no gabarito e explicar na apresentação |
 | Bypass da regra do Nginx por diferença de parser (`/api/interno;x=1/diagnostico`, `%2F`, maiúsculas) | Usar `location ~ ^/api/interno`. Testar 2–3 variações como teste extra do R5 (fora da matriz principal) |
@@ -224,14 +239,14 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 5. **Gravar um vídeo de backup** da demo ao vivo (OBS ou `asciinema`), caso algo falhe no dia.
 6. Levar para os slides: tabela 6.2 obtida, contador do M0 = 0 × contador do M2 > 0, prints do Wireshark e métricas.
 
-**Checklist da véspera:** imagens já construídas; `nmap` instalado; `make cliente-up` testado; `resultados/` do ensaio final copiado para um lugar seguro; bateria e rede conferidas; navegador com a CA importada (para mostrar a loja em `https://loja.lab`, com `loja.lab` no `/etc/hosts` apontando para 10.99.0.1 ou 127.0.0.1).
+**Checklist da véspera:** imagens já construídas; `nmap` instalado; `make cliente-up` testado; `resultados/` do ensaio final copiado para um lugar seguro; bateria e rede conferidas; navegador com a CA importada (para mostrar a loja em `https://ecommerce.lab`, com `ecommerce.lab` no `/etc/hosts` apontando para 10.99.0.1 ou 127.0.0.1).
 
 ### 9.2 Durante a apresentação: demo ao vivo (~5–7 min, `experimento/demo_ao_vivo.sh` com pausas)
 1. **C0**: `docker compose ps` e `docker port` (só a 443). Abrir a loja no navegador por HTTPS. Verificador → **APROVADO**.
-2. **C1**: subir com `8000:8000`. No netns, `curl http://10.99.0.1:8000/interno/diagnostico` → **marcador vaza**; pelo proxy, `https://loja.lab/api/interno/diagnostico` → 403. Verificador → **REPROVADO (R3)**.
+2. **C1**: subir com `8090:8090`. No netns, `curl http://10.99.0.1:8090/interno/diagnostico` → **marcador vaza**; pelo proxy, `https://ecommerce.lab/api/interno/diagnostico` → 403. Verificador → **REPROVADO (R3)**.
 3. **M0**: regra em INPUT → o acesso continua. Mostrar `iptables -t nat -L DOCKER -n` (o DNAT) e o **contador da regra INPUT em 0**. Explicar PREROUTING → FORWARD.
 4. **M2**: regra em DOCKER-USER → Nmap *filtered*, contador subindo, HTTPS ainda funciona. Verificador → **APROVADO**.
-5. *(Se houver tempo)* tcpdump ao vivo na `veth-lab` mostrando o HTTP legível na 8000.
+5. *(Se houver tempo)* tcpdump ao vivo na `veth-lab` mostrando o HTTP legível na 8090.
 6. Fechar com a tabela e as métricas da execução completa (9.1). **Plano B**: se algo falhar, usar o vídeo gravado e os resultados prontos.
 
 ---
@@ -251,7 +266,60 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 ---
 
 ## 11. Desvios em relação ao pré-projeto (citar no relatório)
-1. VM Linux externa → **host cliente em namespace de rede** no mesmo computador (D1).
-2. Porta original da API 8081 → 8000, só por variável de ambiente (A1).
-3. CI com cliente em netns, e não em contêiner de outra rede (§7).
-4. Detalhamento das regras R3 (divergência) e C3 (nome errado), mais as variantes opcionais M0-ufw e M2-mal-escopada.
+1. VM Linux externa → **host cliente em namespace de rede** no mesmo computador (D1, detalhado no §12).
+2. Porta da API: o pré-projeto cita **8000**; o sistema original usava 8081. Adotada **8090** para a API e **8091** para o frontend em desenvolvimento (D13). Todas as menções a "porta 8000" no pré-projeto correspondem à **8090** na implementação.
+3. Nome do serviço definido como **`ecommerce.lab`** (D14).
+4. CI com cliente em netns, e não em contêiner de outra rede (§7).
+5. Detalhamento das regras R3 (divergência) e C3 (nome errado), mais as variantes opcionais M0-ufw e M2-mal-escopada.
+
+---
+
+## 12. Substituição da VM Linux externa por namespace de rede
+
+### 12.1 O que o pré-projeto previa
+"O laboratório usará Docker Compose e uma VM Linux cliente separada do host Docker" (§3 do pré-projeto). A VM faria o papel de **host externo**: os testes com Nmap e curl partiriam de fora do host Docker, como faria um atacante na rede.
+
+### 12.2 O que será feito
+O cliente externo é um **namespace de rede Linux** (`ip netns`) no próprio host Ubuntu, ligado ao host por um par de interfaces virtuais (veth):
+
+```bash
+sudo ip netns add cliente
+sudo ip link add veth-lab type veth peer name veth-cli
+sudo ip link set veth-cli netns cliente
+sudo ip addr add 10.99.0.1/24 dev veth-lab && sudo ip link set veth-lab up
+sudo ip netns exec cliente ip addr add 10.99.0.2/24 dev veth-cli
+sudo ip netns exec cliente ip link set veth-cli up
+sudo ip netns exec cliente ip link set lo up
+sudo ip netns exec cliente sysctl -w net.ipv6.conf.all.disable_ipv6=1
+# Testes: sudo ip netns exec cliente nmap ... 10.99.0.1 / curl ... https://ecommerce.lab
+```
+
+O namespace tem pilha de rede própria (interfaces, endereços, tabela de rotas, regras de firewall e sockets), isolada da do host. Para o host, os pacotes do cliente chegam por `veth-lab`, uma interface que não pertence ao Docker, com origem 10.99.0.2 e destino 10.99.0.1, igual a um host vizinho numa rede local.
+
+### 12.3 Motivação
+- **Um único computador**: o trabalho será desenvolvido e apresentado só no Ubuntu, sem depender do Kali nem de uma segunda máquina.
+- **Recursos**: ~2 GB de RAM livres; uma VM consumiria 1–2 GB e competiria com a JVM, o PostgreSQL e o build do frontend.
+- **Reprodutibilidade**: o namespace é criado e destruído por script em segundos, e **o mesmo script roda no GitHub Actions**. Uma VM não roda no runner padrão.
+- **Conteúdo da disciplina**: namespaces de rede são o mesmo mecanismo que o Docker usa para isolar contêineres, então a troca também conecta com o tema do trabalho.
+
+### 12.4 Por que a troca preserva a validade do experimento
+O que o experimento mede é **por qual caminho do netfilter o pacote passa** ao chegar numa porta publicada pelo Docker. Esse caminho é o mesmo para uma VM ou para o namespace:
+
+| Etapa | VM externa | Namespace `cliente` |
+|---|---|---|
+| Interface de entrada no host | interface física/bridge da VM | `veth-lab` (não é do Docker) |
+| Destino | IP do host | IP do host (10.99.0.1) |
+| `nat PREROUTING` → cadeia `DOCKER` (DNAT para o contêiner) | sim | sim |
+| Pacote segue por `FORWARD` (→ `DOCKER-USER`) e **não** por `INPUT` | sim | sim |
+| Efeito esperado de M0 (INPUT), M1 (loopback) e M2 (DOCKER-USER) | igual | igual |
+
+Por isso a conclusão central (uma regra em INPUT não protege uma porta publicada pelo Docker) continua testável. Já um cliente que rodasse **no próprio host, sem namespace** (`curl localhost:8090`) seria inválido: o tráfego passaria pela interface `lo` e pelo docker-proxy, e o caminho não seria o de um cliente externo.
+
+### 12.5 Limitações (registrar no relatório)
+- Cliente e alvo compartilham o **mesmo kernel**. Não é uma máquina separada de verdade, e o isolamento depende do próprio Linux.
+- Não reproduz fatores de **rede física** (switch, roteador, NAT de borda, latência real) nem ataques de camada 2 (ARP spoofing, vizinho na mesma LAN roteando para 127.0.0.1). Esses ataques ficam fora do escopo, como no pré-projeto.
+- O **UFW do host** também filtra o tráfego vindo de `veth-lab`. Isso muda *closed* para *filtered* em portas não publicadas, mas não altera a classificação (§8).
+- As conclusões valem para **este host e esta versão do Docker** (29.9.2, backend iptables). Por isso a versão do Docker e as regras do iptables entram no gabarito.
+
+### 12.6 Texto sugerido para o relatório (formato SBC)
+> Por restrições de recursos e para viabilizar a execução em um único computador e no GitHub Actions, a VM cliente prevista no pré-projeto foi substituída por um *namespace* de rede Linux conectado ao host por um par *veth*. O cliente possui pilha de rede própria e alcança o host por uma interface externa ao Docker, de modo que o tráfego dirigido às portas publicadas percorre o mesmo caminho do netfilter que o de um host externo (PREROUTING com DNAT e cadeia FORWARD, incluindo DOCKER-USER), sem passar pela cadeia INPUT. A substituição preserva, portanto, o objeto da comparação entre as mitigações. Como limitação, cliente e alvo compartilham o mesmo kernel, e fatores de rede física e ataques de camada 2 não são avaliados.

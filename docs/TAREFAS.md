@@ -4,9 +4,10 @@
 > Legenda: 🔒 precisa de `sudo` (você executa) · ⭐ caminho crítico para a demo.
 
 ## F0 — Preparação (26–27/11)
-- [ ] T01 ⭐ Copiar o sistema-alvo para o repositório: remover `sistema-alvo/loja-eletronicos/.git`, registrar a origem (commit `8998034`) e fazer o commit do código original
+- [x] T01 ⭐ Copiar o sistema-alvo para o repositório: remover `sistema-alvo/loja-eletronicos/.git`, registrar a origem (commit `8998034`) e fazer o commit do código original — 26/11 (`9fa78e6`)
+- [x] T01b A0: portas API 8090 / frontend 8091 no sistema-alvo — 26/11 (`d465e4e`, branch `feat/portas-8090-8091`)
 - [ ] T02 🔒 Instalar ferramentas: `sudo apt install nmap tshark`
-- [ ] T03 ⭐🔒 **Spike do netns**: criar `cliente` + veth, publicar um `nginx:alpine` na 8000 e confirmar acesso a partir do netns. Testar M0 (contador = 0) e M2 (bloqueia). Registrar `br_netfilter` e a interação com o UFW
+- [ ] T03 ⭐🔒 **Spike do netns**: criar `cliente` + veth, publicar um `nginx:alpine` na 8090 e confirmar acesso a partir do netns. Testar M0 (contador = 0) e M2 (bloqueia). Registrar `br_netfilter` e a interação com o UFW
 - [ ] T04 Criar o esqueleto de diretórios (`lab/`, `verificador/`, `experimento/`, `resultados/`, `Makefile`, `.gitignore`)
 
 ## F1 — Laboratório (28/11–01/12)
@@ -14,10 +15,10 @@
 - [ ] T06 ⭐ A3: `api.js` com `baseURL` `/api` (via `VITE_API_BASE_URL`)
 - [ ] T07 ⭐ A4: Dockerfile do backend + `.dockerignore` (build com `-DskipTests`, `-Xmx384m`)
 - [ ] T08 ⭐ A5: Dockerfile do Nginx com estágio de build do frontend
-- [ ] T09 ⭐ `lab/certs/gerar-certs.sh`: CA do laboratório, `loja.lab` (SAN) e `outro.lab` (para C3)
-- [ ] T10 ⭐ `lab/nginx`: 443 com TLS, SPA, `/api/` → `api:8000`, `deny` em `/api/interno` (regex)
+- [ ] T09 ⭐ `lab/certs/gerar-certs.sh`: CA do laboratório, `ecommerce.lab` (SAN) e `outro.lab` (para C3)
+- [ ] T10 ⭐ `lab/nginx`: 443 com TLS, SPA, `/api/` → `api:8090`, `deny` em `/api/interno` (regex)
 - [ ] T11 ⭐ `lab/compose.yaml` (C0): redes `br-edge`/`br-interna`, postgres com healthcheck, api com A1 (env), sonda, IPv6 desligado
-- [ ] T12 ⭐ Validar a loja via `https://loja.lab` no navegador: login, listagem, carrinho, compra
+- [ ] T12 ⭐ Validar a loja via `https://ecommerce.lab` no navegador: login, listagem, carrinho, compra
 
 ## F2 — Cenários e mitigações (01–03/12)
 - [ ] T13 ⭐ `lab/cliente/netns-up.sh` / `netns-down.sh` (a partir do spike)
@@ -35,7 +36,7 @@
 - [ ] T21 ⭐ `experimento/coletar_gabarito.sh` (antes/depois, contadores do iptables)
 - [ ] T22 ⭐ `experimento/executar_matriz.sh` (12 configurações × N repetições, limpeza entre configurações)
 - [ ] T23 ⭐ `experimento/comparar_gabarito.py` → `resumo.csv`, `resumo.md`, `metricas.json`
-- [ ] T24 `experimento/capturar.sh` (pcaps de C0/443, C1/8000, M2 DROP × REJECT)
+- [ ] T24 `experimento/capturar.sh` (pcaps de C0/443, C1/8090, M2 DROP × REJECT)
 - [ ] T25 ⭐ `experimento/demo_ao_vivo.sh` (passos com pausa) + alvos no `Makefile`
 
 ## F5 — CI (06–07/12)
@@ -53,3 +54,4 @@
 | Data | Tarefa | Observação |
 |---|---|---|
 | 26/11/2026 | Planejamento | Análise do sistema-alvo, decisões D1–D12, plano e cronograma |
+| 26/11/2026 | T01, T01b | Branch `feat/portas-8090-8091`: import do original, portas 8090/8091, nome `ecommerce.lab` (D14), §12 sobre a troca VM → netns. Backup do `.git` original em `../loja-eletronicos-git-original` |
