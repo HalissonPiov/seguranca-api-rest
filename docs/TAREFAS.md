@@ -1,0 +1,55 @@
+# Controle de tarefas
+
+> Marque `[x]` ao concluir e anote a data. Detalhes de cada item: [PLANEJAMENTO.md](PLANEJAMENTO.md).
+> Legenda: 🔒 precisa de `sudo` (você executa) · ⭐ caminho crítico para a demo.
+
+## F0 — Preparação (26–27/11)
+- [ ] T01 ⭐ Copiar o sistema-alvo para o repositório: remover `sistema-alvo/loja-eletronicos/.git`, registrar a origem (commit `8998034`) e fazer o commit do código original
+- [ ] T02 🔒 Instalar ferramentas: `sudo apt install nmap tshark`
+- [ ] T03 ⭐🔒 **Spike do netns**: criar `cliente` + veth, publicar um `nginx:alpine` na 8000 e confirmar acesso a partir do netns. Testar M0 (contador = 0) e M2 (bloqueia). Registrar `br_netfilter` e a interação com o UFW
+- [ ] T04 Criar o esqueleto de diretórios (`lab/`, `verificador/`, `experimento/`, `resultados/`, `Makefile`, `.gitignore`)
+
+## F1 — Laboratório (28/11–01/12)
+- [ ] T05 ⭐ A2: `DiagnosticoController` (`GET /interno/diagnostico` com marcador fictício)
+- [ ] T06 ⭐ A3: `api.js` com `baseURL` `/api` (via `VITE_API_BASE_URL`)
+- [ ] T07 ⭐ A4: Dockerfile do backend + `.dockerignore` (build com `-DskipTests`, `-Xmx384m`)
+- [ ] T08 ⭐ A5: Dockerfile do Nginx com estágio de build do frontend
+- [ ] T09 ⭐ `lab/certs/gerar-certs.sh`: CA do laboratório, `loja.lab` (SAN) e `outro.lab` (para C3)
+- [ ] T10 ⭐ `lab/nginx`: 443 com TLS, SPA, `/api/` → `api:8000`, `deny` em `/api/interno` (regex)
+- [ ] T11 ⭐ `lab/compose.yaml` (C0): redes `br-edge`/`br-interna`, postgres com healthcheck, api com A1 (env), sonda, IPv6 desligado
+- [ ] T12 ⭐ Validar a loja via `https://loja.lab` no navegador: login, listagem, carrinho, compra
+
+## F2 — Cenários e mitigações (01–03/12)
+- [ ] T13 ⭐ `lab/cliente/netns-up.sh` / `netns-down.sh` (a partir do spike)
+- [ ] T14 ⭐ Overrides: `compose.c1.yaml`, `compose.m1.yaml`, `compose.c2.yaml`, `compose.c3.yaml`; C4 = `docker compose stop api`; V-proxy = config do Nginx sem `deny`
+- [ ] T15 ⭐ `lab/firewall/m0.sh`, `m2.sh` (parâmetro `DROP|REJECT`), `limpar.sh` (idempotente)
+- [ ] T16 Opcionais: M0-ufw, M2-mal-escopada, C3b (autoassinado), testes de bypass do parser em R5
+
+## F3 — Verificador (02–05/12)
+- [ ] T17 ⭐ Coleta: Nmap (XML) e chamadas curl (status, exit code, corpo, tempo)
+- [ ] T18 ⭐ Regras R1–R5, pré-condições e classificação global (§6.3)
+- [ ] T19 ⭐ Relatório JSON (metadados, versões das ferramentas, evidências por requisito, duração)
+- [ ] T20 Testes unitários (`unittest`) com XMLs de fixture: open/closed/filtered, varredura incompleta, exit 60, 502, divergência
+
+## F4 — Orquestração e evidências (05–06/12)
+- [ ] T21 ⭐ `experimento/coletar_gabarito.sh` (antes/depois, contadores do iptables)
+- [ ] T22 ⭐ `experimento/executar_matriz.sh` (12 configurações × N repetições, limpeza entre configurações)
+- [ ] T23 ⭐ `experimento/comparar_gabarito.py` → `resumo.csv`, `resumo.md`, `metricas.json`
+- [ ] T24 `experimento/capturar.sh` (pcaps de C0/443, C1/8000, M2 DROP × REJECT)
+- [ ] T25 ⭐ `experimento/demo_ao_vivo.sh` (passos com pausa) + alvos no `Makefile`
+
+## F5 — CI (06–07/12)
+- [ ] T26 Workflow: job de testes unitários
+- [ ] T27 Workflow: job de laboratório (netns, subconjunto C0/C1/C1+M0/C1+M2, upload de artifact)
+
+## F6 — Execução final e apresentação (08–09/12)
+- [ ] T28 ⭐ Matriz completa com 3 repetições, conferida contra o gabarito
+- [ ] T29 ⭐ Prints do Wireshark e tabela final para os slides
+- [ ] T30 ⭐ Vídeo de backup da demo ao vivo
+- [ ] T31 Atualizar o texto (relatório/README) com os desvios do §11 do planejamento
+- [ ] T32 ⭐ Ensaio cronometrado da apresentação + checklist da véspera (§9.1)
+
+## Registro de execução
+| Data | Tarefa | Observação |
+|---|---|---|
+| 26/11/2026 | Planejamento | Análise do sistema-alvo, decisões D1–D12, plano e cronograma |
