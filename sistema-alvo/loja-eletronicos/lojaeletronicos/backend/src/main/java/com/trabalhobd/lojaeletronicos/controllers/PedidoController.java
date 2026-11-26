@@ -10,7 +10,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/pedidos")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:8091")
 public class PedidoController {
 
     @Autowired

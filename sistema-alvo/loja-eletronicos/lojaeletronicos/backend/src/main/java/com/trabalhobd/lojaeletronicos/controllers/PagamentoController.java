@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/pagamentos")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:8091")
 public class PagamentoController{
 
     private PagamentoService pagamentoService;

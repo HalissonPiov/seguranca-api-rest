@@ -10,7 +10,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/itens")
-@CrossOrigin(origins = "http://localhost:5173", methods = {
+@CrossOrigin(origins = "http://localhost:8091", methods = {
     RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE, RequestMethod.OPTIONS
 }, allowedHeaders = "*")
 public class ItensPedidosController {

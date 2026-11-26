@@ -58,7 +58,7 @@ cd lojaeletronicos/backend/src/main/java/com/trabalhobd/lojaeletronicos
 
 Coloque o arquivo **`LojaeletronicosApplication.java`** para executar.
 
-O backend ficará disponível em: **http://localhost:8081**
+O backend ficará disponível em: **http://localhost:8090**
 
 ---
 
@@ -82,7 +82,7 @@ Execute o frontend:
 npm run dev
 ```
 
-A aplicação estará disponível em: **http://localhost:5173**
+A aplicação estará disponível em: **http://localhost:8091**
 
 ---
 

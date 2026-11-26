@@ -10,7 +10,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/enderecos")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "http://localhost:8091")
 public class EnderecoController {
 
     @Autowired
