@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8090',
+  // No laboratório o build define VITE_API_BASE_URL=/api (tráfego via Nginx); em dev usa a API local.
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8090',
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
