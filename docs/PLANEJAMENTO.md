@@ -347,3 +347,28 @@ Consequências para o projeto:
 2. A tese central já tem evidência: **contador de M0 = 0 enquanto o marcador vaza**. Esse é o print principal da apresentação.
 3. O verificador deve tratar `curl rc=28` (timeout) e `rc=7` (conexão recusada) como "sem conexão", e não como falha de ferramenta.
 4. Corrigido no script: a "razão" do Nmap passa a ser lida do elemento `<state>` da porta (antes vinha do `<status>` do host, `user-set`).
+
+---
+
+## 14. Laboratório C0 — primeira validação (27/11/2026)
+
+`make lab-up` sobe db → api → sonda (saudável quando `api:8090/loja/produtos` responde) → nginx, em ~21 s. `docker compose ps`: só **443** publicada (0.0.0.0 e [::]); api `8090/tcp` apenas exposta.
+
+Smoke (`make cliente-up && make smoke`, a partir do netns):
+
+| Teste | Resultado | Requisito |
+|---|---|---|
+| `GET https://ecommerce.lab/api/loja/produtos` | 200 + `Notebook Dell Inspiron`, TLS verificado pela CA do lab | R1/R2 ✅ |
+| `GET https://ecommerce.lab/api/interno/diagnostico` | 403, sem marcador | R5 ✅ |
+| Variações `;x=1`, `INTERNO`, `%69nterno` (do host) | 403 | R5 robusto |
+| `http://10.99.0.1:8090/interno/diagnostico` | conexão recusada (curl rc 7) | R3 ✅ |
+| `http://10.99.0.1:80/` | conexão recusada | R4 ✅ |
+| Nmap | 80 *closed*, 443 *open*, 8090 *closed* (conn-refused) | — |
+
+Achado fora do escopo (registrar no relatório): `POST /usuarios/login` devolve o objeto do usuário **com a senha em texto claro**.
+
+### Validação no navegador (T12)
+1. `echo "127.0.0.1 ecommerce.lab" | sudo tee -a /etc/hosts`
+2. Importar `lab/certs/ca.crt` como autoridade confiável (Firefox: Configurações → Certificados → Autoridades → Importar; Chrome: `chrome://certificate-manager` → Autoridades locais).
+3. Abrir `https://ecommerce.lab`, entrar com `maria@gmail.com` / `1234` (seed fictício) e testar listagem, carrinho e compra.
+4. Ao final do trabalho, remover a CA importada e a linha do `/etc/hosts`.
