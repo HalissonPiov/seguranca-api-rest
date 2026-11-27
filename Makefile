@@ -1,10 +1,32 @@
 # Interface única do experimento. Alvos com sudo pedem a senha no terminal.
 SHELL := /bin/bash
+COMPOSE := docker compose -f lab/compose.yaml
 
-.PHONY: help cliente-up cliente-down spike
+.PHONY: help certs build lab-up lab-down lab-status lab-logs smoke cliente-up cliente-down spike
 
 help: ## Lista os alvos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
+
+certs: ## Gera CA e certificados do laboratório (ecommerce.lab, outro.lab, autoassinado)
+	lab/certs/gerar-certs.sh
+
+build: certs ## Constrói as imagens da API e do Nginx (precisa de internet)
+	$(COMPOSE) build
+
+lab-up: certs ## Sobe o laboratório em C0 (somente 443 publicada) e espera ficar saudável
+	$(COMPOSE) up -d --wait
+
+lab-down: ## Derruba o laboratório (remove contêineres e redes)
+	$(COMPOSE) down --remove-orphans
+
+lab-status: ## Mostra contêineres, portas publicadas e saúde
+	$(COMPOSE) ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
+
+lab-logs: ## Últimas linhas de log de todos os serviços
+	$(COMPOSE) logs --tail 40
+
+smoke: ## Teste rápido a partir do host cliente (precisa de make cliente-up)
+	sudo lab/smoke.sh
 
 cliente-up: ## Cria o host cliente (netns "cliente", 10.99.0.2 -> host 10.99.0.1)
 	sudo lab/cliente/netns-up.sh

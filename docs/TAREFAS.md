@@ -11,13 +11,13 @@
 - [x] T04 Criar o esqueleto de diretórios (`lab/`, `verificador/`, `experimento/`, `resultados/`, `Makefile`, `.gitignore`)
 
 ## F1 — Laboratório (28/11–01/12)
-- [ ] T05 ⭐ A2: `DiagnosticoController` (`GET /interno/diagnostico` com marcador fictício)
-- [ ] T06 ⭐ A3: `api.js` com `baseURL` `/api` (via `VITE_API_BASE_URL`)
-- [ ] T07 ⭐ A4: Dockerfile do backend + `.dockerignore` (build com `-DskipTests`, `-Xmx384m`)
-- [ ] T08 ⭐ A5: Dockerfile do Nginx com estágio de build do frontend
-- [ ] T09 ⭐ `lab/certs/gerar-certs.sh`: CA do laboratório, `ecommerce.lab` (SAN) e `outro.lab` (para C3)
-- [ ] T10 ⭐ `lab/nginx`: 443 com TLS, SPA, `/api/` → `api:8090`, `deny` em `/api/interno` (regex)
-- [ ] T11 ⭐ `lab/compose.yaml` (C0): redes `br-edge`/`br-interna`, postgres com healthcheck, api com A1 (env), sonda, IPv6 desligado
+- [x] T05 ⭐ A2: `DiagnosticoController` (`GET /interno/diagnostico` com marcador fictício) — 27/11
+- [x] T06 ⭐ A3: `api.js` com `baseURL` `/api` (via `VITE_API_BASE_URL`) — 27/11
+- [x] T07 ⭐ A4: Dockerfile do backend + `.dockerignore` (build com `-DskipTests`, `-Xmx384m`) — 27/11
+- [x] T08 ⭐ A5: Dockerfile do Nginx com estágio de build do frontend — 27/11
+- [x] T09 ⭐ `lab/certs/gerar-certs.sh`: CA do laboratório, `ecommerce.lab` (SAN) e `outro.lab` (para C3) — 27/11
+- [x] T10 ⭐ `lab/nginx`: 443 com TLS, SPA, `/api/` → `api:8090`, `deny` em `/api/interno` (regex) — 27/11
+- [x] T11 ⭐ `lab/compose.yaml` (C0): redes `br-edge`/`br-interna`, postgres com healthcheck, api com A1 (env), sonda, IPv6 desligado — 27/11
 - [ ] T12 ⭐ Validar a loja via `https://ecommerce.lab` no navegador: login, listagem, carrinho, compra
 
 ## F2 — Cenários e mitigações (01–03/12)

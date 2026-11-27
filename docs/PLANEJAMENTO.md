@@ -55,7 +55,7 @@ Origem: `github.com/Davizitos57/loja-eletronicos`, commit `8998034`. Copiado par
 | A0 | **Portas: API 8090, frontend 8091** (`server.port`, `vite.config.js`, `api.js`, `@CrossOrigin`, README) | ✅ Feito: commit `d465e4e` na branch `feat/portas-8090-8091` | Decisão D13 |
 | A1 | Datasource via variável de ambiente (`SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/lojaeletronicosdb`) | Só configuração no compose, **sem alterar código** (o Spring aceita sobrescrita por env) | O banco no Docker não fica em `localhost:5435` |
 | A2 | `DiagnosticoController` com `GET /interno/diagnostico` devolvendo JSON fictício com o marcador `LAB-DIAG-MARCADOR-FICTICIO-7f3a` | Novo arquivo Java | Rota "interna" que o Nginx nega e que fica acessível diretamente em C1 (R3/R5) |
-| A3 | `api.js`: `baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api'` | 1 linha | Todo o tráfego do navegador passa pelo Nginx |
+| A3 | `api.js`: `baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8090'`; a imagem do Nginx faz o build com `VITE_API_BASE_URL=/api` | ✅ 1 linha | No laboratório todo o tráfego do navegador passa pelo Nginx; em dev continua usando a API local |
 | A4 | `Dockerfile` do backend (multi-stage: `maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`) + `.dockerignore` | Novo | Executar a API no Compose |
 | A5 | Build do frontend em estágio Node dentro da imagem do Nginx (`node:22` → `nginx:1.x-alpine`) | Novo (em `lab/nginx/`) | O Nginx serve o frontend e termina TLS |
 
@@ -76,7 +76,7 @@ Portas avaliadas pelo verificador (Nmap e curl): **80, 443 e 8090**.
 
 ## 4. Decisões
 
-### 4.1 Decididas com você
+### 4.1 Iniciais
 | ID | Decisão | Consequência |
 |---|---|---|
 | D1 | **Cliente externo = namespace de rede** (`ip netns` "cliente" + par veth `veth-lab` 10.99.0.1/24 ↔ `veth-cli` 10.99.0.2/24) | O tráfego entra no host por uma interface que não é do Docker e passa por PREROUTING → DNAT → FORWARD, exatamente como um host externo. O mesmo script roda no GitHub Actions. Justificativa, equivalência e limitações documentadas no **§12** |
@@ -85,7 +85,7 @@ Portas avaliadas pelo verificador (Nmap e curl): **80, 443 e 8090**.
 | D13 | **API na porta 8090 e frontend na 8091**, em vez das originais 8081/5173 e da 8000 citada no pré-projeto | Alteração feita no código, na branch `feat/portas-8090-8091`. Todas as regras (M0, M1, M2), o Nmap e os overrides usam **8090** |
 | D14 | Nome do serviço: **`ecommerce.lab`** | Certificado com SAN `ecommerce.lab`; o curl usa `--resolve ecommerce.lab:443:10.99.0.1` |
 
-### 4.2 Decisões técnicas que tomei (pode contestar)
+### 4.2 Previstas
 | ID | Decisão | Motivo |
 |---|---|---|
 | D4 | Verificador em **Python 3, só biblioteca padrão** (`subprocess`, `xml.etree`, `json`, `unittest`) | Não precisa instalar nada no netns nem no CI |

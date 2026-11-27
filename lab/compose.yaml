@@ -1,0 +1,79 @@
+# Laboratório — configuração conforme (C0).
+#   - Só o Nginx publica porta no host: 443 (HTTPS).
+#   - A API escuta na 8090 apenas nas redes Docker (sem "ports"). Cenários/mitigações
+#     mudam isso por overrides: compose.c1.yaml (8090:8090), compose.m1.yaml (127.0.0.1), etc.
+#   - PostgreSQL só na rede "interna" (internal: true), alcançável apenas pela API.
+#   - A sonda (rede edge) confirma que a API responde por dentro: é pré-condição dos testes.
+# Uso: docker compose -f lab/compose.yaml up -d --wait   (ou: make lab-up)
+name: ecommerce-lab
+
+services:
+  db:
+    image: postgres:16.3
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres          # dados fictícios; banco nunca publicado
+      POSTGRES_DB: lojaeletronicosdb
+    networks: [interna]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lojaeletronicosdb"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../sistema-alvo/loja-eletronicos/lojaeletronicos/backend
+    image: ecommerce-lab/api:local
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/lojaeletronicosdb
+      JAVA_TOOL_OPTIONS: -Xmx384m
+    expose: ["8090"]
+    networks: [edge, interna]
+    depends_on:
+      db: {condition: service_healthy}
+
+  sonda:
+    image: curlimages/curl:8.10.1
+    command: ["sleep", "infinity"]
+    networks: [edge]
+    healthcheck:
+      # Saudável = a API responde HTTP 200 pela rede interna edge (sem passar pelo Nginx)
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://api:8090/loja/produtos"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 90s
+    depends_on: [api]
+
+  nginx:
+    build:
+      context: ./nginx
+      additional_contexts:
+        frontend: ../sistema-alvo/loja-eletronicos/lojaeletronicos/frontend/react
+    image: ecommerce-lab/nginx:local
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./certs/ecommerce.lab.crt:/etc/nginx/certs/servidor.crt:ro
+      - ./certs/ecommerce.lab.key:/etc/nginx/certs/servidor.key:ro
+    networks: [edge]
+    depends_on:
+      sonda: {condition: service_healthy}
+
+networks:
+  edge:
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: br-edge   # referenciado pela mitigação M2
+    ipam:
+      config: [{subnet: 172.30.0.0/24}]
+  interna:
+    driver: bridge
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: br-interna
+    ipam:
+      config: [{subnet: 172.31.0.0/24}]
