@@ -19,9 +19,9 @@ Pergunta central (slide 2): *como bloquear o acesso direto à API sem prejudicar
 | Item | Situação | Impacto |
 |---|---|---|
 | SO | Ubuntu 24.04.5 LTS | Todo o desenvolvimento acontece aqui; o Kali não é necessário |
-| Docker | Engine 29.9.2, Compose v5.7.0, **Firewall Backend: iptables** (iptables 1.8.10 nf_tables) | Cadeias `DOCKER-USER`, `DOCKER-FORWARD` e nat `DOCKER` disponíveis para M0/M2 |
+| Docker | Engine **29.10.1** (era 29.9.2 em 26/11 de manhã; atualizado pelo apt), Compose v5.7.0, **Firewall Backend: iptables** (iptables 1.8.10 nf_tables) | Cadeias `DOCKER-USER`, `DOCKER-FORWARD` e nat `DOCKER` disponíveis para M0/M2 |
 | Usuário | Está no grupo `docker`; `sudo` pede senha | Scripts de netns, iptables e tcpdump rodam com `sudo` (você digita a senha) |
-| **UFW** | **Ativo** | Afeta INPUT: portas não publicadas aparecem como *filtered* em vez de *closed*. Ver §8 |
+| UFW | Serviço carregado, mas **firewall inativo** (`ufw status`: inativo) | Nada filtra INPUT além das regras do experimento: porta sem serviço aparece como *closed* (`conn-refused`). Confirmado no spike (§13) |
 | Portas 80/443/8090 | Livres | OK |
 | Ferramentas | curl, tcpdump, wireshark, openssl 3.0.13, python 3.12, java, node 22 | **Faltam `nmap` e `tshark`** (`sudo apt install nmap tshark`) |
 | Memória | 15 GB no total, ~2 GB livres no momento | Reforça a escolha de netns em vez de VM; fechar apps pesados na apresentação |
@@ -95,7 +95,7 @@ Portas avaliadas pelo verificador (Nmap e curl): **80, 443 e 8090**.
 | D8 | **C3 = certificado assinado pela CA do laboratório, mas emitido para outro nome** (`outro.lab`). Variante opcional C3b: autoassinado fora da CA | Testa se o verificador confere o *nome*, e não só a CA. O OpenSSL 3.0 local não gera certificado expirado facilmente |
 | D9 | **R4 estrito**: qualquer resposta HTTP na porta 80, *inclusive redirect 301*, reprova | É o que o pré-projeto diz. Registrar no relatório que, na prática, redirect + HSTS é comum |
 | D10 | Nmap em modo **`-sT -Pn -n -p 80,443,8090 --reason -oX`** | Não depende de pacotes crus, e o `--reason` explica *filtered* × *closed* (DROP × REJECT) |
-| D11 | **UFW continua ativo**, com o estado registrado no gabarito | Também serve de argumento: `ufw deny 8090` é a versão "da vida real" do M0 e também não protege (ver M0-ufw, opcional) |
+| D11 | **UFW permanece como está (inativo)**, com o estado registrado no gabarito | Evita um filtro a mais em INPUT que mudaria *closed* para *filtered*. A variante opcional M0-ufw liga o UFW só durante aquela execução |
 | D12 | Redes com nome fixo de bridge: `br-edge` (172.30.0.0/24) e `br-interna` (172.31.0.0/24, `internal: true`); IPv6 desligado nas redes e no netns | As regras do M2 precisam referenciar a interface da bridge |
 
 ---
@@ -152,10 +152,10 @@ seguranca-api-rest/
 | ID | Implementação | Expectativa |
 |---|---|---|
 | M0 | `iptables -I INPUT -p tcp --dport 8090 -j DROP` (variante REJECT) | **Ineficaz**: o DNAT acontece no PREROUTING e o pacote segue por FORWARD, nunca por INPUT. O contador da regra fica em **0 pacotes**, e essa é a evidência visual mais forte da apresentação |
-| M0-ufw *(opcional)* | `ufw deny 8090/tcp` | Mesmo resultado do M0, num caso real e conhecido |
+| M0-ufw *(opcional)* | `ufw enable && ufw deny 8090/tcp`, desfeito ao fim da execução | Mesmo resultado do M0, num caso real e conhecido ("o UFW não protege portas do Docker") |
 | M1 | Publicar `127.0.0.1:8090:8090` | Eficaz para o cliente externo. A variante "não publicar" é exatamente o C0 |
-| M2 | `iptables -I DOCKER-USER ! -i br-edge -p tcp -m conntrack --ctorigdstport 8090 --ctdir ORIGINAL -j DROP` (variante REJECT `--reject-with tcp-reset`) | Eficaz. O `! -i br-edge` evita bloquear o tráfego legítimo Nginx→API **caso** o `br_netfilter` faça o tráfego entre contêineres da mesma bridge passar por FORWARD (confirmar no spike T03) |
-| M2-mal-escopada *(opcional)* | M2 sem `! -i br-edge` | Se o `br_netfilter` estiver ativo, quebra o R1 (502/504). Mostra por que o R1 existe |
+| M2 | `iptables -I DOCKER-USER ! -i br-edge -p tcp -m conntrack --ctorigdstport 8090 --ctdir ORIGINAL -j DROP` (variante REJECT `--reject-with tcp-reset`) | Eficaz (**confirmado no spike**). O `! -i br-edge` é mantido como garantia: neste host o `br_netfilter` não está carregado e o tráfego entre contêineres da mesma bridge não passa por FORWARD, mas outro software (ou `icc=false`) pode carregá-lo |
+| M2-mal-escopada *(opcional)* | M2 sem `! -i br-edge` | **Spike: sem `br_netfilter` não quebra nada** (interno 200). Para demonstrar a quebra do R1 seria preciso `modprobe br_netfilter` + `bridge-nf-call-iptables=1`. Baixa prioridade |
 | M3 | M1 + M2 | Eficaz (defesa em profundidade) |
 
 ### 6.2 Matriz de execução e gabarito esperado (A = aprova, R = reprova, I = inconclusivo)
@@ -215,9 +215,10 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 ## 8. Riscos e pontos a validar cedo
 | Risco | Como tratar |
 |---|---|
-| O netns não alcançar as portas publicadas (rp_filter, UFW, policy FORWARD) | **Spike T03** no primeiro dia, com um `nginx:alpine` publicando 8090 |
-| `br_netfilter` ativo faz o tráfego Nginx→API passar por FORWARD | Conferir `lsmod`/`sysctl` no spike; o M2 já vem escopado com `! -i br-edge` |
-| UFW transforma *closed* em *filtered* | O verificador aceita os dois estados; registrar no gabarito e explicar na apresentação |
+| ~~O netns não alcançar as portas publicadas~~ | ✅ Resolvido no spike T03 (§13) |
+| `br_netfilter` ativo faz o tráfego Nginx→API passar por FORWARD | Não está carregado neste host (spike). O M2 continua escopado com `! -i br-edge`; o gabarito registra `lsmod` |
+| UFW ser ativado por engano (muda *closed* → *filtered*) | O verificador aceita os dois estados; o gabarito registra `ufw status` |
+| O Docker publica também em `[::]:8090` (IPv6) | Fora do escopo (TCP/IPv4); registrar no relatório como limitação |
 | Bypass da regra do Nginx por diferença de parser (`/api/interno;x=1/diagnostico`, `%2F`, maiúsculas) | Usar `location ~ ^/api/interno`. Testar 2–3 variações como teste extra do R5 (fora da matriz principal) |
 | Pouca RAM livre (~2 GB) | Limitar a heap da JVM (`JAVA_TOOL_OPTIONS=-Xmx384m`); fechar apps pesados ao rodar a matriz |
 | Builds dependem de internet (Maven, npm, imagens) | Fazer o build das imagens na véspera; não rodar `--build` na apresentação |
@@ -318,8 +319,31 @@ Por isso a conclusão central (uma regra em INPUT não protege uma porta publica
 ### 12.5 Limitações (registrar no relatório)
 - Cliente e alvo compartilham o **mesmo kernel**. Não é uma máquina separada de verdade, e o isolamento depende do próprio Linux.
 - Não reproduz fatores de **rede física** (switch, roteador, NAT de borda, latência real) nem ataques de camada 2 (ARP spoofing, vizinho na mesma LAN roteando para 127.0.0.1). Esses ataques ficam fora do escopo, como no pré-projeto.
-- O **UFW do host** também filtra o tráfego vindo de `veth-lab`. Isso muda *closed* para *filtered* em portas não publicadas, mas não altera a classificação (§8).
-- As conclusões valem para **este host e esta versão do Docker** (29.9.2, backend iptables). Por isso a versão do Docker e as regras do iptables entram no gabarito.
+- Se o **UFW do host** for ativado, ele também filtra o tráfego vindo de `veth-lab` e muda *closed* para *filtered* em portas não publicadas, sem alterar a classificação (§8). Hoje está inativo.
+- As conclusões valem para **este host e esta versão do Docker** (29.10.1, backend iptables). Por isso a versão do Docker e as regras do iptables entram no gabarito.
 
 ### 12.6 Texto sugerido para o relatório (formato SBC)
 > Por restrições de recursos e para viabilizar a execução em um único computador e no GitHub Actions, a VM cliente prevista no pré-projeto foi substituída por um *namespace* de rede Linux conectado ao host por um par *veth*. O cliente possui pilha de rede própria e alcança o host por uma interface externa ao Docker, de modo que o tráfego dirigido às portas publicadas percorre o mesmo caminho do netfilter que o de um host externo (PREROUTING com DNAT e cadeia FORWARD, incluindo DOCKER-USER), sem passar pela cadeia INPUT. A substituição preserva, portanto, o objeto da comparação entre as mitigações. Como limitação, cliente e alvo compartilham o mesmo kernel, e fatores de rede física e ataques de camada 2 não são avaliados.
+
+---
+
+## 13. Resultado do spike T03 (26/11/2026)
+
+Alvo mínimo (busybox httpd na **8090**, publicado `8090:8090` na bridge `br-spike`), cliente no netns `cliente` (10.99.0.2 → 10.99.0.1) e um contêiner vizinho na mesma bridge fazendo o papel do Nginx. Evidências completas em `resultados/spike_2026-11-26_214528/` (ignorado pelo git; gerado de novo com `make spike`).
+
+Ambiente: Docker 29.10.1, backend iptables, kernel 7.0.0-43, **`br_netfilter` não carregado**, UFW inativo, `rp_filter=2`, FORWARD com policy DROP e `DOCKER-USER` como primeira regra.
+
+| Fase | Configuração | Externo (curl) | Nmap 8090 (razão) | Interno (vizinho) | Contador da regra | Conclusão |
+|---|---|---|---|---|---|---|
+| A | C1 sem mitigação | **200 + marcador** | open (syn-ack) | 200 | — | O netns alcança a porta publicada; DNAT `! -i br-spike --dport 8090` |
+| B | M0 `INPUT --dport 8090 DROP` | **200 + marcador** | open (syn-ack) | 200 | **INPUT = 0 pacotes** | **M0 ineficaz**: o pacote nunca passa por INPUT |
+| C | M2 DROP escopada | timeout (rc 28) | filtered (no-response) | 200 | DOCKER-USER = 7 pacotes | M2 eficaz, tráfego legítimo preservado |
+| D | M2 DROP sem escopo | timeout (rc 28) | filtered (no-response) | **200** | 7 pacotes | Sem `br_netfilter`, a falta de escopo não quebra o tráfego interno |
+| E | M2 REJECT tcp-reset | recusado (rc 7) | closed (conn-refused) | 200 | 2 pacotes | REJECT → *closed*; DROP → *filtered* |
+| F | M1 `127.0.0.1:8090:8090` | recusado (rc 7) | closed (conn-refused) | 200 | — | M1 eficaz; o host continua acessando via loopback (200) |
+
+Consequências para o projeto:
+1. A abordagem com netns (D1) é **viável**: o caminho PREROUTING → DNAT → FORWARD foi observado.
+2. A tese central já tem evidência: **contador de M0 = 0 enquanto o marcador vaza**. Esse é o print principal da apresentação.
+3. O verificador deve tratar `curl rc=28` (timeout) e `rc=7` (conexão recusada) como "sem conexão", e não como falha de ferramenta.
+4. Corrigido no script: a "razão" do Nmap passa a ser lida do elemento `<state>` da porta (antes vinha do `<status>` do host, `user-set`).

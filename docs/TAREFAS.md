@@ -6,9 +6,9 @@
 ## F0 — Preparação (26–27/11)
 - [x] T01 ⭐ Copiar o sistema-alvo para o repositório: remover `sistema-alvo/loja-eletronicos/.git`, registrar a origem (commit `8998034`) e fazer o commit do código original — 26/11 (`9fa78e6`)
 - [x] T01b A0: portas API 8090 / frontend 8091 no sistema-alvo — 26/11 (`d465e4e`, branch `feat/portas-8090-8091`)
-- [ ] T02 🔒 Instalar ferramentas: `sudo apt install nmap tshark`
-- [ ] T03 ⭐🔒 **Spike do netns**: criar `cliente` + veth, publicar um `nginx:alpine` na 8090 e confirmar acesso a partir do netns. Testar M0 (contador = 0) e M2 (bloqueia). Registrar `br_netfilter` e a interação com o UFW
-- [ ] T04 Criar o esqueleto de diretórios (`lab/`, `verificador/`, `experimento/`, `resultados/`, `Makefile`, `.gitignore`)
+- [x] T02 🔒 Instalar ferramentas: `sudo apt install nmap tshark` — 26/11 (nmap 7.94, tshark 4.2.2)
+- [x] T03 ⭐🔒 **Spike do netns**: criar `cliente` + veth, publicar um alvo na 8090 e confirmar acesso a partir do netns. Testar M0 (contador = 0) e M2 (bloqueia). Registrar `br_netfilter` e a interação com o UFW — 26/11 (todas as hipóteses confirmadas, PLANEJAMENTO §13)
+- [x] T04 Criar o esqueleto de diretórios (`lab/`, `verificador/`, `experimento/`, `resultados/`, `Makefile`, `.gitignore`)
 
 ## F1 — Laboratório (28/11–01/12)
 - [ ] T05 ⭐ A2: `DiagnosticoController` (`GET /interno/diagnostico` com marcador fictício)
@@ -21,7 +21,7 @@
 - [ ] T12 ⭐ Validar a loja via `https://ecommerce.lab` no navegador: login, listagem, carrinho, compra
 
 ## F2 — Cenários e mitigações (01–03/12)
-- [ ] T13 ⭐ `lab/cliente/netns-up.sh` / `netns-down.sh` (a partir do spike)
+- [x] T13 ⭐ `lab/cliente/netns-up.sh` / `netns-down.sh` (a partir do spike) — 26/11
 - [ ] T14 ⭐ Overrides: `compose.c1.yaml`, `compose.m1.yaml`, `compose.c2.yaml`, `compose.c3.yaml`; C4 = `docker compose stop api`; V-proxy = config do Nginx sem `deny`
 - [ ] T15 ⭐ `lab/firewall/m0.sh`, `m2.sh` (parâmetro `DROP|REJECT`), `limpar.sh` (idempotente)
 - [ ] T16 Opcionais: M0-ufw, M2-mal-escopada, C3b (autoassinado), testes de bypass do parser em R5
@@ -55,3 +55,4 @@
 |---|---|---|
 | 26/11/2026 | Planejamento | Análise do sistema-alvo, decisões D1–D12, plano e cronograma |
 | 26/11/2026 | T01, T01b | Branch `feat/portas-8090-8091`: import do original, portas 8090/8091, nome `ecommerce.lab` (D14), §12 sobre a troca VM → netns. Backup do `.git` original em `../loja-eletronicos-git-original` |
+| 26/11/2026 | T02, T03, T04, T13 | Esqueleto, scripts do netns e spike: netns alcança porta publicada; M0 com contador 0 e marcador vazando; M2 e M1 eficazes; `br_netfilter` ausente; UFW inativo; Docker 29.10.1 |

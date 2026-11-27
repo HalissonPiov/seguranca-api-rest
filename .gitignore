@@ -1,0 +1,19 @@
+# Chaves e certificados gerados pelo laboratório (recriados por lab/certs/gerar-certs.sh)
+lab/certs/*.pem
+lab/certs/*.key
+lab/certs/*.crt
+lab/certs/*.csr
+lab/certs/*.srl
+
+# Resultados de execução (o conjunto final da apresentação será adicionado explicitamente)
+resultados/*
+!resultados/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+
+# Build do sistema-alvo
+node_modules/
+target/
+dist/
