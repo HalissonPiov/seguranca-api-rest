@@ -409,3 +409,26 @@ Armadilha para o runner da matriz: ao recriar só a `api`, o `up --wait` retorna
 - `X-Forwarded-Proto $scheme`/`X-Forwarded-Port $server_port`: o login também funciona no C2 (HTTP), que é justamente o que torna as credenciais visíveis na captura.
 
 **Conferência pelo host (127.0.0.1, sem sudo)** — todas como esperado: C0 (R5 403 também em `;x=1`, `INTERNO`, `%69nterno`, `//interno`); C1 marcador na 8090; M1 só no loopback; C2 loja em HTTP/80; C3 curl exit 60; C4 R1 502 imediato e R5 403; V-proxy marcador via Nginx. A conferência a partir do netns (incluindo M0/M2/M3) é feita por `make validar-cenarios` (log em `resultados/`).
+
+**Conferência pelo netns (`make validar-cenarios`, 28/11, log `resultados/validacao_cenarios_20261128_160113.log`)** — as 12 configurações produziram exatamente o efeito previsto no §6.2:
+
+| Config | R1 (443) | R5 | 8090 direto (curl) | Nmap 80 / 443 / 8090 | Contador da regra | Esperado |
+|---|---|---|---|---|---|---|
+| C0 | 200 + marcador seed | 403 | rc 7 | closed / open / closed | — | APROVADO |
+| C1 | 200 | 403 | **200 + marcador** | closed / open / **open** | — | REPROVADO (R3) |
+| C1+M0 DROP | 200 | 403 | **200 + marcador** | closed / open / **open** | **INPUT = 0 pkts** | REPROVADO (R3) |
+| C1+M0 REJECT | 200 | 403 | **200 + marcador** | closed / open / **open** | **INPUT = 0 pkts** | REPROVADO (R3) |
+| C1+M1 | 200 | 403 | rc 7 | closed / open / closed | — | APROVADO |
+| C1+M2 DROP | 200 | 403 | rc 28 (timeout 5 s) | closed / open / **filtered** (no-response) | DOCKER-USER = 7 pkts | APROVADO |
+| C1+M2 REJECT | 200 | 403 | rc 7 | closed / open / closed (conn-refused) | DOCKER-USER = 2 pkts | APROVADO |
+| C1+M3 | 200 | 403 | rc 7 | closed / open / closed | DOCKER-USER = 0 pkts | APROVADO |
+| C2 | 200 | 403 | rc 7 | **open** / open / closed | — | REPROVADO (R4) |
+| C3 | **curl rc 60** (nome) | rc 60 | rc 7 | closed / open / closed | — | REPROVADO (R2) |
+| C4 | **502** | 403 | rc 7 | closed / open / closed | — | REPROVADO (R1) |
+| V-proxy | 200 | **200 + marcador** | rc 7 | closed / open / closed | — | REPROVADO (R5) |
+
+Observações para a apresentação e para o verificador:
+- **M0**: contador da regra em INPUT fica em **0** enquanto o marcador vaza pela 8090 — confirmado agora com a aplicação real, não só no spike.
+- **M2 REJECT** é indistinguível de C0/M1 para o Nmap (*closed*, conn-refused): só o contador da DOCKER-USER mostra que foi o firewall. **M2 DROP** gera *filtered* e timeout (rc 28), por isso essa configuração demora mais (~18 s com o smoke) — prever o `-m` do curl e o timing do Nmap na matriz.
+- **M3**: a regra M2 fica com **0 pacotes**, porque o M1 já remove o DNAT para o IP externo; a segunda camada só atuaria se a publicação voltasse a ser em 0.0.0.0 (defesa em profundidade: vale citar).
+- Tempo de `aplicar.sh` + smoke: 2–18 s por configuração; a matriz de 36 execuções fica dentro da estimativa do §6.2.
