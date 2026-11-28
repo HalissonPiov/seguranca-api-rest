@@ -27,6 +27,11 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/lojaeletronicosdb
       JAVA_TOOL_OPTIONS: -Xmx384m
+      # Atrás do Nginx: confia em X-Forwarded-Proto/Port vindos do proxy (rede edge, faixa
+      # privada aceita pelo RemoteIpValve do Tomcat). Sem isso o Spring vê http://ecommerce.lab:8090,
+      # trata o POST do navegador (Origin https://ecommerce.lab) como cross-origin e responde
+      # 403 "Invalid CORS request", pois o @CrossOrigin só libera http://localhost:8091.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
     expose: ["8090"]
     networks: [edge, interna]
     depends_on:

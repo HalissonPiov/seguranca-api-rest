@@ -57,3 +57,4 @@
 | 26/11/2026 | T01, T01b | Branch `feat/portas-8090-8091`: import do original, portas 8090/8091, nome `ecommerce.lab` (D14), §12 sobre a troca VM → netns. Backup do `.git` original em `../loja-eletronicos-git-original` |
 | 26/11/2026 | T02, T03, T04, T13 | Esqueleto, scripts do netns e spike: netns alcança porta publicada; M0 com contador 0 e marcador vazando; M2 e M1 eficazes; `br_netfilter` ausente; UFW inativo; Docker 29.10.1 |
 | 27/11/2026 | T05–T11 | Laboratório C0 no ar em ~21 s. Smoke a partir do netns: R1 200 + marcador do seed; R5 403 (também `;x=1`, `INTERNO`, `%69nterno`); 8090 e 80 *closed* (conn-refused); 443 *open*. Pendente T12 (navegador) |
+| 28/11/2026 | T12 (parcial) | Login no navegador falhava com 403 "Invalid CORS request". Corrigido com A6 (forward headers, só configuração). Origem estranha continua 403 |

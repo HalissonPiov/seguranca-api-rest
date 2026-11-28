@@ -58,6 +58,7 @@ Origem: `github.com/Davizitos57/loja-eletronicos`, commit `8998034`. Copiado par
 | A3 | `api.js`: `baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8090'`; a imagem do Nginx faz o build com `VITE_API_BASE_URL=/api` | ✅ 1 linha | No laboratório todo o tráfego do navegador passa pelo Nginx; em dev continua usando a API local |
 | A4 | `Dockerfile` do backend (multi-stage: `maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`) + `.dockerignore` | Novo | Executar a API no Compose |
 | A5 | Build do frontend em estágio Node dentro da imagem do Nginx (`node:22` → `nginx:1.x-alpine`) | Novo (em `lab/nginx/`) | O Nginx serve o frontend e termina TLS |
+| A6 | `SERVER_FORWARD_HEADERS_STRATEGY=native` na API + `X-Forwarded-Proto/Port` no Nginx | Só configuração (compose e Nginx), **sem alterar código** | Sem isso o Spring vê `http://ecommerce.lab:8090`, trata o POST do navegador (`Origin: https://ecommerce.lab`) como cross-origin e devolve 403 "Invalid CORS request" (o `@CrossOrigin` só libera `http://localhost:8091`). Origens estranhas continuam com 403 |
 
 Tudo o que for de **Nginx, compose, firewall e verificador fica fora do sistema-alvo**, em `lab/`, `verificador/` e `experimento/`.
 
@@ -366,6 +367,13 @@ Smoke (`make cliente-up && make smoke`, a partir do netns):
 | Nmap | 80 *closed*, 443 *open*, 8090 *closed* (conn-refused) | — |
 
 Achado fora do escopo (registrar no relatório): `POST /usuarios/login` devolve o objeto do usuário **com a senha em texto claro**.
+
+Achado fora do escopo: login com senha errada devolve **500** (exceção não tratada) em vez de 401.
+
+### Correção na validação pelo navegador (28/11, A6)
+O primeiro login pelo navegador falhou com `403 Invalid CORS request`. Requisições sem `Origin` (curl, GETs do navegador) passavam; o `POST` do navegador, que envia `Origin: https://ecommerce.lab`, não. O Tomcat ignorava `X-Forwarded-Proto` e via a requisição como `http://…:8090`, de outra origem. Correção A6 (só configuração). Conferido com curl: `Origin` correta → 200; `Origin: https://evil.example` → 403 (a política da aplicação não foi afrouxada); R5 continua 403.
+
+Armadilha para o runner da matriz: ao recriar só a `api`, o `up --wait` retorna antes de ela aceitar conexões, porque a sonda já estava saudável e a API não tem healthcheck próprio. Por alguns segundos o Nginx responde 502. O runner deve esperar o R1 responder 200 (pré-condição) antes de medir.
 
 ### Validação no navegador (T12)
 1. `echo "127.0.0.1 ecommerce.lab" | sudo tee -a /etc/hosts`
