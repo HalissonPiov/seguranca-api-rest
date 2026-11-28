@@ -1,0 +1,5 @@
+# V-proxy (violação): C0 sem a restrição da rota /api/interno no Nginx.
+services:
+  nginx:
+    volumes:
+      - ./nginx/variantes/sem-restricao.inc:/etc/nginx/snippets/restricao-interno.inc:ro

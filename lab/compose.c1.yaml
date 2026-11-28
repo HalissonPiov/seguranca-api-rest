@@ -1,0 +1,6 @@
+# C1 (violação): API publicada diretamente no host em todas as interfaces.
+# Docker cria DNAT 0.0.0.0:8090 -> api:8090 (o tráfego passa por FORWARD, não por INPUT).
+services:
+  api:
+    ports:
+      - "8090:8090"

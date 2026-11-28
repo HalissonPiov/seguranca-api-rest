@@ -2,6 +2,7 @@
 #   - Só o Nginx publica porta no host: 443 (HTTPS).
 #   - A API escuta na 8090 apenas nas redes Docker (sem "ports"). Cenários/mitigações
 #     mudam isso por overrides: compose.c1.yaml (8090:8090), compose.m1.yaml (127.0.0.1), etc.
+#     Seleção das 12 configurações da matriz: lab/aplicar.sh <config>.
 #   - PostgreSQL só na rede "interna" (internal: true), alcançável apenas pela API.
 #   - A sonda (rede edge) confirma que a API responde por dentro: é pré-condição dos testes.
 # Uso: docker compose -f lab/compose.yaml up -d --wait   (ou: make lab-up)
@@ -58,8 +59,13 @@ services:
     image: ecommerce-lab/nginx:local
     ports:
       - "443:443"
+    # Montagens arquivo a arquivo: os overrides trocam um arquivo pelo mesmo destino
+    # (o compose mescla volumes pelo caminho de destino) — C3 troca o certificado,
+    # V-proxy troca a restrição, C2 acrescenta o server 80.
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/conf.d/ecommerce.conf:/etc/nginx/conf.d/ecommerce.conf:ro
+      - ./nginx/snippets/app.inc:/etc/nginx/snippets/app.inc:ro
+      - ./nginx/snippets/restricao-interno.inc:/etc/nginx/snippets/restricao-interno.inc:ro
       - ./certs/ecommerce.lab.crt:/etc/nginx/certs/servidor.crt:ro
       - ./certs/ecommerce.lab.key:/etc/nginx/certs/servidor.key:ro
     networks: [edge]

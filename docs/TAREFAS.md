@@ -22,8 +22,8 @@
 
 ## F2 — Cenários e mitigações (01–03/12)
 - [x] T13 ⭐ `lab/cliente/netns-up.sh` / `netns-down.sh` (a partir do spike) — 26/11
-- [ ] T14 ⭐ Overrides: `compose.c1.yaml`, `compose.m1.yaml`, `compose.c2.yaml`, `compose.c3.yaml`; C4 = `docker compose stop api`; V-proxy = config do Nginx sem `deny`
-- [ ] T15 ⭐ `lab/firewall/m0.sh`, `m2.sh` (parâmetro `DROP|REJECT`), `limpar.sh` (idempotente)
+- [x] T14 ⭐ Overrides: `compose.c1.yaml`, `compose.m1.yaml`, `compose.c2.yaml`, `compose.c3.yaml`; C4 = `docker compose stop api`; V-proxy = config do Nginx sem `deny` — 28/11 (`lab/aplicar.sh` seleciona as 12 configurações)
+- [x] T15 ⭐ `lab/firewall/m0.sh`, `m2.sh` (parâmetro `DROP|REJECT`), `limpar.sh` (idempotente) — 28/11 (+ `estado.sh`; conferência pelo netns: `make validar-cenarios`)
 - [ ] T16 Opcionais: M0-ufw, M2-mal-escopada, C3b (autoassinado), testes de bypass do parser em R5
 
 ## F3 — Verificador (02–05/12)
@@ -58,3 +58,4 @@
 | 26/11/2026 | T02, T03, T04, T13 | Esqueleto, scripts do netns e spike: netns alcança porta publicada; M0 com contador 0 e marcador vazando; M2 e M1 eficazes; `br_netfilter` ausente; UFW inativo; Docker 29.10.1 |
 | 27/11/2026 | T05–T11 | Laboratório C0 no ar em ~21 s. Smoke a partir do netns: R1 200 + marcador do seed; R5 403 (também `;x=1`, `INTERNO`, `%69nterno`); 8090 e 80 *closed* (conn-refused); 443 *open*. Pendente T12 (navegador) |
 | 28/11/2026 | T12 | Login no navegador falhava com 403 "Invalid CORS request". Corrigido com A6 (forward headers, só configuração). Origem estranha continua 403 . Validado pelo usuário: login, listagem, carrinho e compra OK |
+| 28/11/2026 | T14, T15 | Overrides c1/m1/c2/c3/vproxy, `aplicar.sh`, firewall com comentário `lab-csi308:*`. Nginx com `resolver` do Docker (C4 = 502 imediato). Conferido pelo host: C0, C1, M1, C2, C3, C4, V-proxy como esperado. Pendente: conferência pelo netns com M0/M2/M3 |

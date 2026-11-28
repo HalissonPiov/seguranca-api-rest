@@ -1,0 +1,7 @@
+# C3 (violação): certificado válido da CA do laboratório, mas emitido para outro nome
+# (SAN DNS:outro.lab). Clientes que verificam o nome ecommerce.lab falham (curl exit 60).
+services:
+  nginx:
+    volumes:
+      - ./certs/outro.lab.crt:/etc/nginx/certs/servidor.crt:ro
+      - ./certs/outro.lab.key:/etc/nginx/certs/servidor.key:ro

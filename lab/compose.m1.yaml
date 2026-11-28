@@ -1,0 +1,6 @@
+# M1 (mitigação): a mesma publicação do C1, mas só no loopback do host.
+# Usado NO LUGAR de compose.c1.yaml (portas de overrides são somadas, não substituídas).
+services:
+  api:
+    ports:
+      - "127.0.0.1:8090:8090"

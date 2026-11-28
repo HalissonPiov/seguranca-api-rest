@@ -1,0 +1,7 @@
+# C2 (violação): Nginx também atende HTTP puro na porta 80, servindo a mesma aplicação.
+services:
+  nginx:
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/variantes/http80.conf:/etc/nginx/conf.d/http80.conf:ro

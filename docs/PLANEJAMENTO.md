@@ -118,7 +118,7 @@ Portas avaliadas pelo verificador (Nmap e curl): **80, 443 e 8090**.
                                    └──────────────────────────────────────────────────────┘
 ```
 
-- **Nginx**: `listen 443 ssl` com o certificado de `ecommerce.lab`; `location /` serve o SPA; `location /api/` faz proxy para `api:8090`; `location ^~ /api/interno/ { return 403; }` (avaliar a forma regex `~ ^/api/interno` para cobrir variações como `/api/interno;x=1/...`, ver §8). Sem `server` na porta 80, exceto em C2.
+- **Nginx**: `listen 443 ssl` com o certificado de `ecommerce.lab`. O conteúdo comum fica em `snippets/app.inc`: `location /` serve o SPA, `location /api/` faz proxy para `api:8090` e a restrição `location ~* ^/api/interno { return 403; }` vem de `snippets/restricao-interno.inc` (regex case-insensitive, ver §8). O upstream é resolvido a cada requisição pelo DNS do Docker (`resolver 127.0.0.11`), então a API pode ser recriada sem recarregar o Nginx e, parada (C4), gera 502 imediato. Sem `server` na porta 80, exceto em C2.
 - **TLS**: só entre cliente e Nginx. O trecho Nginx–API é HTTP, fora do escopo de TLS (está no pré-projeto).
 - **Sonda**: contêiner `curlimages/curl` na rede `edge` que confirma que a API responde por dentro. Sem isso, "porta 8090 fechada" com a API fora do ar viraria aprovação indevida (é o caso C4).
 
@@ -132,9 +132,13 @@ seguranca-api-rest/
 │   ├── compose.m1.yaml              # + api 127.0.0.1:8090:8090
 │   ├── compose.c2.yaml              # + nginx 80 servindo HTTP
 │   ├── compose.c3.yaml              # monta o certificado de nome errado
-│   ├── nginx/ (Dockerfile, nginx.conf, conf.d/, variante-sem-restricao.conf)
-│   ├── certs/gerar-certs.sh         # CA, ecommerce.lab, outro.lab
-│   ├── firewall/{m0.sh,m2.sh,limpar.sh}  # parâmetro DROP|REJECT
+│   ├── compose.vproxy.yaml          # troca a restrição por um arquivo vazio
+│   ├── aplicar.sh                   # leva o lab a qualquer uma das 12 configurações
+│   ├── smoke.sh                     # teste rápido a partir do netns (sem classificar)
+│   ├── nginx/ (Dockerfile, conf.d/ecommerce.conf, snippets/{app,restricao-interno}.inc,
+│   │           variantes/{http80.conf,sem-restricao.inc})
+│   ├── certs/gerar-certs.sh         # CA, ecommerce.lab, outro.lab, autoassinado
+│   ├── firewall/{comum,m0,m2,limpar,estado}.sh  # DROP|REJECT, comentário lab-csi308:*
 │   └── cliente/{netns-up.sh,netns-down.sh}
 ├── verificador/{verificador.py, tests/}
 ├── experimento/{executar_matriz.sh, coletar_gabarito.sh, capturar.sh,
@@ -380,3 +384,28 @@ Armadilha para o runner da matriz: ao recriar só a `api`, o `up --wait` retorna
 2. Importar `lab/certs/ca.crt` como autoridade confiável (Firefox: Configurações → Certificados → Autoridades → Importar; Chrome: `chrome://certificate-manager` → Autoridades locais).
 3. Abrir `https://ecommerce.lab`, entrar com `maria@gmail.com` / `1234` (seed fictício) e testar listagem, carrinho e compra.
 4. Ao final do trabalho, remover a CA importada e a linha do `/etc/hosts`.
+
+## 15. Cenários e mitigações — F2 (28/11/2026)
+
+**Seleção de configuração.** `lab/aplicar.sh <config>` (ou `make cenario CFG=...`) é a definição única das 12 configurações do §6.2: limpa as regras do laboratório, sobe o compose com o override certo, recria o Nginx (volumes trocados), espera a sonda obter 200 de `api:8090` e então aplica o ajuste final (C4: `stop api`; M0/M2/M3: regra de firewall). IDs: `c0 c1 c1-m0-drop c1-m0-reject c1-m1 c1-m2-drop c1-m2-reject c1-m3 c2 c3 c4 vproxy`.
+
+| Config | Compose | Ajuste |
+|---|---|---|
+| C1 | `compose.c1.yaml` (`8090:8090`) | — |
+| C1+M0 | c1 | `firewall/m0.sh DROP\|REJECT` (INPUT) |
+| C1+M1 | `compose.m1.yaml` (`127.0.0.1:8090:8090`) **no lugar** do c1 | — (portas de overrides se somam) |
+| C1+M2 | c1 | `firewall/m2.sh DROP\|REJECT` (DOCKER-USER) |
+| C1+M3 | m1 | `firewall/m2.sh DROP` |
+| C2 | `compose.c2.yaml` (porta 80 + `variantes/http80.conf`) | — |
+| C3 | `compose.c3.yaml` (cert `outro.lab` montado como `servidor.crt`) | — |
+| C4 | base | `docker compose stop api` |
+| V-proxy | `compose.vproxy.yaml` (`variantes/sem-restricao.inc` sobre a restrição) | — |
+
+**Firewall.** Toda regra leva `-m comment --comment lab-csi308:<id>`; `limpar.sh` remove só essas (de INPUT e DOCKER-USER), é idempotente e roda no início de cada `aplicar.sh`. `estado.sh` mostra os contadores.
+
+**Ajustes feitos nesta fase.**
+- Nginx reorganizado em `snippets/` e `variantes/`, montados arquivo a arquivo (o compose mescla volumes pelo destino, e montar um arquivo dentro de um diretório já montado `:ro` falharia).
+- `resolver 127.0.0.11` + upstream em variável: sem isso, recriar a API (troca C1↔M1) deixaria o Nginx com o IP antigo (502 até um reload), e o C4 dependeria do acaso (timeout 504 × 502).
+- `X-Forwarded-Proto $scheme`/`X-Forwarded-Port $server_port`: o login também funciona no C2 (HTTP), que é justamente o que torna as credenciais visíveis na captura.
+
+**Conferência pelo host (127.0.0.1, sem sudo)** — todas como esperado: C0 (R5 403 também em `;x=1`, `INTERNO`, `%69nterno`, `//interno`); C1 marcador na 8090; M1 só no loopback; C2 loja em HTTP/80; C3 curl exit 60; C4 R1 502 imediato e R5 403; V-proxy marcador via Nginx. A conferência a partir do netns (incluindo M0/M2/M3) é feita por `make validar-cenarios` (log em `resultados/`).

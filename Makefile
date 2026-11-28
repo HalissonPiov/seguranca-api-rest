@@ -2,7 +2,8 @@
 SHELL := /bin/bash
 COMPOSE := docker compose -f lab/compose.yaml
 
-.PHONY: help certs build lab-up lab-down lab-status lab-logs smoke cliente-up cliente-down spike
+.PHONY: help certs build lab-up lab-down lab-status lab-logs smoke cliente-up cliente-down spike \
+        cenario fw-limpar fw-estado validar-cenarios
 
 help: ## Lista os alvos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -36,3 +37,15 @@ cliente-down: ## Remove o host cliente
 
 spike: ## T03: valida netns x portas publicadas, M0, M1 e M2 com um alvo mínimo
 	sudo experimento/spike_netns.sh
+
+cenario: certs ## Aplica uma configuração da matriz: make cenario CFG=c1-m2-drop (sem CFG: lista)
+	lab/aplicar.sh $(CFG)
+
+fw-limpar: ## Remove as regras de firewall do laboratório (idempotente)
+	sudo lab/firewall/limpar.sh
+
+fw-estado: ## Mostra as regras do laboratório com contadores
+	sudo lab/firewall/estado.sh
+
+validar-cenarios: ## F2: aplica as 12 configurações e roda o smoke em cada (log em resultados/)
+	sudo experimento/validar_cenarios.sh $(CFG)
