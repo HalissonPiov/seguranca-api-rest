@@ -449,3 +449,18 @@ Observações para a apresentação e para o verificador:
 - **R2** usa o mesmo handshake da requisição do R1 (sem conexão extra).
 - **Execução:** `make verificar` (configuração atual) ou `make validar-cenarios` (12 configurações, um relatório por configuração em `resultados/validacao_cenarios_<ts>/<cfg>/`). `make testes` roda os unitários (sem rede, sem root — usado no CI).
 - **Teste pelo host** (sem netns, C0): pré-condição `alvo_nao_local` falha → INCONCLUSIVO, como esperado; sem a anulação, os cinco requisitos dariam A e as 6 variantes de bypass 403 sem marcador. Duração ~0,3 s em C0.
+
+**Primeira execução pelo netns (29/11, `make validar-cenarios`, `resultados/validacao_cenarios_20261129_181305/`)** — 12/12 configurações com o vetor R1..R5 **idêntico** ao §6.2, sem nenhuma pré-condição falhando:
+
+| Config | Global | R1..R5 | Duração do verificador |
+|---|---|---|---|
+| c0 | APROVADO | AAAAA | 0,46 s |
+| c1 / c1-m0-drop / c1-m0-reject | REPROVADO | AARAA | 0,26–0,44 s |
+| c1-m1 / c1-m2-reject / c1-m3 | APROVADO | AAAAA | 0,14–0,17 s |
+| c1-m2-drop | APROVADO | AAAAA | **5,6 s** (timeout de conexão de 4 s do curl na porta *filtered*) |
+| c2 | REPROVADO | AAARA | 0,44 s |
+| c3 | REPROVADO | IRIAI | 0,45 s |
+| c4 | REPROVADO | RAIAA | 0,25 s |
+| vproxy | REPROVADO | AAAAR | 0,22 s |
+
+Motivos registrados batem com a intenção de cada cenário (ex.: C1 "API respondeu diretamente na 8090: HTTP 200, com o marcador da rota interna"; C3 "certificado rejeitado (curl 60)" e R1/R3/R5 inconclusivos; C4 R3 "porta fechada não prova mitigação"). Nenhum falso positivo/negativo nesta repetição; a contagem oficial (3 repetições + gabarito) é a F4.
