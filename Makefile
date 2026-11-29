@@ -3,7 +3,8 @@ SHELL := /bin/bash
 COMPOSE := docker compose -f lab/compose.yaml
 
 .PHONY: help certs build lab-up lab-down lab-status lab-logs smoke cliente-up cliente-down spike \
-        cenario fw-limpar fw-estado validar-cenarios verificar testes
+        cenario fw-limpar fw-estado validar-cenarios verificar testes \
+        matriz comparar capturas demo
 
 help: ## Lista os alvos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -55,3 +56,15 @@ verificar: ## Roda o verificador no netns na configuração atual (relatório em
 
 testes: ## Testes unitários do verificador (sem rede, sem root)
 	python3 -m unittest discover -s verificador/tests -v
+
+matriz: ## Matriz oficial: 12 configurações × N=3 (N=1 make matriz para teste rápido)
+	sudo env N=$(or $(N),3) experimento/executar_matriz.sh $(CFG)
+
+comparar: ## Recalcula resumo/métricas de uma matriz: make comparar DIR=resultados/matriz_...
+	python3 -I experimento/comparar_gabarito.py $(DIR)
+
+capturas: ## Gera os pcaps de C0/443, C1/8090, C2/80 (login) e M2 DROP × REJECT
+	sudo experimento/capturar.sh
+
+demo: ## Demo ao vivo passo a passo (C0 -> C1 -> M0 -> M2 -> V-proxy)
+	sudo experimento/demo_ao_vivo.sh

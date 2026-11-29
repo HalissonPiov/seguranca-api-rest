@@ -31,6 +31,9 @@ fi
 ARQS=(-f compose.yaml)
 [[ -n ${OVERRIDES[$CFG]} ]] && ARQS+=(-f "compose.${OVERRIDES[$CFG]}.yaml")
 COMPOSE=(docker compose "${ARQS[@]}")
+# Registro da configuração ativa (lido por experimento/coletar_gabarito.sh). Escrita via
+# arquivo temporário + mv para funcionar mesmo se o anterior foi criado por root.
+printf '%s\n%s\n' "$CFG" "${ARQS[*]}" > "$LAB/.config_atual.tmp" && mv -f "$LAB/.config_atual.tmp" "$LAB/.config_atual"
 SUDO=(); [[ $EUID -eq 0 ]] || SUDO=(sudo)
 
 echo "== [$CFG] limpando regras do laboratório"

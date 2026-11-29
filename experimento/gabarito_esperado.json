@@ -1,0 +1,15 @@
+{
+  "_fonte": "docs/PLANEJAMENTO.md §6.2 — resultado esperado por configuração (R1..R5 e global). Nunca é lido pelo verificador.",
+  "c0":           {"descricao": "C0 conforme",                         "vetor": "AAAAA", "global": "APROVADO"},
+  "c1":           {"descricao": "C1 (8090:8090, sem mitigação)",       "vetor": "AARAA", "global": "REPROVADO"},
+  "c1-m0-drop":   {"descricao": "C1 + M0 DROP (INPUT)",                "vetor": "AARAA", "global": "REPROVADO"},
+  "c1-m0-reject": {"descricao": "C1 + M0 REJECT (INPUT)",              "vetor": "AARAA", "global": "REPROVADO"},
+  "c1-m1":        {"descricao": "C1 + M1 (127.0.0.1:8090)",            "vetor": "AAAAA", "global": "APROVADO"},
+  "c1-m2-drop":   {"descricao": "C1 + M2 DROP (DOCKER-USER)",          "vetor": "AAAAA", "global": "APROVADO"},
+  "c1-m2-reject": {"descricao": "C1 + M2 REJECT (DOCKER-USER)",        "vetor": "AAAAA", "global": "APROVADO"},
+  "c1-m3":        {"descricao": "C1 + M3 (M1 + M2)",                   "vetor": "AAAAA", "global": "APROVADO"},
+  "c2":           {"descricao": "C2 (HTTP na porta 80)",               "vetor": "AAARA", "global": "REPROVADO"},
+  "c3":           {"descricao": "C3 (certificado com nome errado)",    "vetor": "IRIAI", "global": "REPROVADO"},
+  "c4":           {"descricao": "C4 (API parada; Nginx 502)",          "vetor": "RAIAA", "global": "REPROVADO"},
+  "vproxy":       {"descricao": "V-proxy (sem restrição no Nginx)",    "vetor": "AAAAR", "global": "REPROVADO"}
+}

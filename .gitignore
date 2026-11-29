@@ -9,6 +9,10 @@ lab/certs/*.srl
 resultados/*
 !resultados/.gitkeep
 
+# Configuração ativa do laboratório (escrita por lab/aplicar.sh)
+lab/.config_atual
+lab/.config_atual.tmp
+
 # Python
 __pycache__/
 *.pyc
