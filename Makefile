@@ -3,7 +3,7 @@ SHELL := /bin/bash
 COMPOSE := docker compose -f lab/compose.yaml
 
 .PHONY: help certs build lab-up lab-down lab-status lab-logs smoke cliente-up cliente-down spike \
-        cenario fw-limpar fw-estado validar-cenarios
+        cenario fw-limpar fw-estado validar-cenarios verificar testes
 
 help: ## Lista os alvos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-14s %s\n",$$1,$$2}'
@@ -47,5 +47,11 @@ fw-limpar: ## Remove as regras de firewall do laboratório (idempotente)
 fw-estado: ## Mostra as regras do laboratório com contadores
 	sudo lab/firewall/estado.sh
 
-validar-cenarios: ## F2: aplica as 12 configurações e roda o smoke em cada (log em resultados/)
+validar-cenarios: ## Aplica as 12 configurações e roda o verificador em cada (resultados/)
 	sudo experimento/validar_cenarios.sh $(CFG)
+
+verificar: ## Roda o verificador no netns na configuração atual (relatório em resultados/)
+	sudo lab/verificar.sh resultados/verificacao_$$(date +%Y%m%d_%H%M%S) $(CFG)
+
+testes: ## Testes unitários do verificador (sem rede, sem root)
+	python3 -m unittest discover -s verificador/tests -v

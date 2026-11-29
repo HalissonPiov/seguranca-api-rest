@@ -24,13 +24,13 @@
 - [x] T13 ⭐ `lab/cliente/netns-up.sh` / `netns-down.sh` (a partir do spike) — 26/11
 - [x] T14 ⭐ Overrides: `compose.c1.yaml`, `compose.m1.yaml`, `compose.c2.yaml`, `compose.c3.yaml`; C4 = `docker compose stop api`; V-proxy = config do Nginx sem `deny` — 28/11 (`lab/aplicar.sh` seleciona as 12 configurações)
 - [x] T15 ⭐ `lab/firewall/m0.sh`, `m2.sh` (parâmetro `DROP|REJECT`), `limpar.sh` (idempotente) — 28/11 (+ `estado.sh`; conferência pelo netns: `make validar-cenarios`)
-- [ ] T16 Opcionais: M0-ufw, M2-mal-escopada, C3b (autoassinado), testes de bypass do parser em R5
+- [~] T16 Opcionais (decisão 29/11): bypass do parser em R5 → **incorporado ao verificador (F3)**; M0-ufw → **adiado** para depois da F4, se houver folga; M2-mal-escopada e C3b → **não realizados** (sem `br_netfilter` a M2 ampla não quebra nada, ver §13; C3b daria o mesmo resultado do C3)
 
 ## F3 — Verificador (02–05/12)
-- [ ] T17 ⭐ Coleta: Nmap (XML) e chamadas curl (status, exit code, corpo, tempo)
-- [ ] T18 ⭐ Regras R1–R5, pré-condições e classificação global (§6.3)
-- [ ] T19 ⭐ Relatório JSON (metadados, versões das ferramentas, evidências por requisito, duração)
-- [ ] T20 Testes unitários (`unittest`) com XMLs de fixture: open/closed/filtered, varredura incompleta, exit 60, 502, divergência
+- [x] T17 ⭐ Coleta: Nmap (XML) e chamadas curl (status, exit code, corpo, tempo) — 29/11 (coleta.py)
+- [x] T18 ⭐ Regras R1–R5, pré-condições e classificação global (§6.3) — 29/11 (regras.py (+ bypass no R5))
+- [x] T19 ⭐ Relatório JSON (metadados, versões das ferramentas, evidências por requisito, duração) — 29/11 (relatorio.json)
+- [x] T20 Testes unitários (`unittest`) com XMLs de fixture: open/closed/filtered, varredura incompleta, exit 60, 502, divergência — 29/11 (24 testes, gabarito sintético)
 
 ## F4 — Orquestração e evidências (05–06/12)
 - [ ] T21 ⭐ `experimento/coletar_gabarito.sh` (antes/depois, contadores do iptables)
@@ -59,3 +59,4 @@
 | 27/11/2026 | T05–T11 | Laboratório C0 no ar em ~21 s. Smoke a partir do netns: R1 200 + marcador do seed; R5 403 (também `;x=1`, `INTERNO`, `%69nterno`); 8090 e 80 *closed* (conn-refused); 443 *open*. Pendente T12 (navegador) |
 | 28/11/2026 | T12 | Login no navegador falhava com 403 "Invalid CORS request". Corrigido com A6 (forward headers, só configuração). Origem estranha continua 403 . Validado pelo usuário: login, listagem, carrinho e compra OK |
 | 28/11/2026 | T14, T15 | Overrides c1/m1/c2/c3/vproxy, `aplicar.sh`, firewall com comentário `lab-csi308:*`. Nginx com `resolver` do Docker (C4 = 502 imediato). Conferido pelo host: C0, C1, M1, C2, C3, C4, V-proxy como esperado. Conferência pelo netns: 12/12 conforme o gabarito; M0 com contador 0 e marcador vazando, M2 DROP filtered × REJECT closed, M3 com contador 0 (M1 já remove o DNAT) |
+| 29/11/2026 | T16, T17–T20 | Verificador (coleta/regras/CLI) + 24 testes unitários OK. T16: bypass no R5; M0-ufw adiado; M2-mal-escopada e C3b descartados. Máquina reiniciada: lab e netns precisaram ser recriados (sem restart automático, de propósito) |

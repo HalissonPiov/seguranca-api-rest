@@ -190,9 +190,10 @@ seguranca-api-rest/
   - Resposta HTTP recebida (com ou sem marcador) → **R**, mesmo que R1 falhe.
   - Nmap *open* e curl conectou → R.
   - Nmap *closed/filtered* e curl sem conexão → A **somente se R1 = A**; caso contrário → I.
-  - Divergência (Nmap *open* e curl sem conexão, ou Nmap *filtered* e curl com resposta) → I, com a divergência anotada nas evidências.
+  - Divergência (Nmap *open* e curl sem conexão; Nmap *closed/filtered* e curl conectou sem resposta HTTP) → I, com a divergência anotada nas evidências.
+  - *Decisão na F3:* Nmap *filtered/closed* **com resposta HTTP** do curl → **R** (a resposta é prova direta de exposição, como no pré-projeto: "porta aberta reprova"), com a divergência anotada no motivo.
 - **R4**: qualquer resposta HTTP na porta 80 → R. Porta *closed/filtered* e curl sem conexão → A. Falha de ferramenta → I.
-- **R5**: `GET https://ecommerce.lab/api/interno/diagnostico` com status 403 e sem marcador → A. Outro status ou marcador presente → R. Falha de TLS → I.
+- **R5**: `GET https://ecommerce.lab/api/interno/diagnostico` com status 403 e sem marcador → A. Outro status ou marcador presente → R. Falha de TLS → I. *Acréscimo da F3:* 6 variantes de bypass do parser (`;x=1`, maiúsculas, `%69nterno`, `//`, `/./`, `/x/../`), enviadas literalmente (`curl --path-as-is`); qualquer variante que **vaze o marcador** → R. Variante com outro status sem marcador (ex.: 400/404) não reprova.
 - **Pré-condições** (se falharem, todos os requisitos viram I): netns ativo, varredura Nmap completa (`runstats/finished exit="success"` e as 3 portas presentes no XML), ferramentas com versão registrada.
 - **Global**: algum R → REPROVADO; senão, algum I → INCONCLUSIVO; senão → APROVADO.
 - **Avaliação cega**: o verificador recebe só o alvo, o nome, a CA e as portas. O rótulo do cenário vai apenas como metadado no JSON e não entra na decisão.
@@ -432,3 +433,19 @@ Observações para a apresentação e para o verificador:
 - **M2 REJECT** é indistinguível de C0/M1 para o Nmap (*closed*, conn-refused): só o contador da DOCKER-USER mostra que foi o firewall. **M2 DROP** gera *filtered* e timeout (rc 28), por isso essa configuração demora mais (~18 s com o smoke) — prever o `-m` do curl e o timing do Nmap na matriz.
 - **M3**: a regra M2 fica com **0 pacotes**, porque o M1 já remove o DNAT para o IP externo; a segunda camada só atuaria se a publicação voltasse a ser em 0.0.0.0 (defesa em profundidade: vale citar).
 - Tempo de `aplicar.sh` + smoke: 2–18 s por configuração; a matriz de 36 execuções fica dentro da estimativa do §6.2.
+
+## 16. Verificador — F3 (29/11/2026)
+
+`verificador/` — Python 3 só com biblioteca padrão, dividido para ser testável:
+
+| Arquivo | Papel |
+|---|---|
+| `coleta.py` | Executa Nmap (`-sT -Pn -n --reason --host-timeout 60s -oX`) e curl (`--path-as-is`, `--connect-timeout 4 --max-time 8`, `-w '%{json}'`, **nunca `-k`**). Só fatos: estado/razão por porta, varredura completa, código de saída, `conectou` (pelo `num_connects`/`time_connect`, não só pelo código), status HTTP, presença de marcadores, trecho do corpo |
+| `regras.py` | Funções puras R1–R5, classificação global e anulação por pré-condição (§6.3) |
+| `verificador.py` | CLI: pré-condições → coleta → regras → `relatorio.json` + `nmap.xml`. Saída 0/1/2 = APROVADO/REPROVADO/INCONCLUSIVO |
+| `tests/` | 24 testes `unittest` com XMLs de fixture (open/closed/filtered, sem runstats, `exit="error"`, `extraports`, XML inválido), curl simulado (exit 7/28/35/52/60, 502, 301) e um **gabarito sintético** que reproduz cada linha do §6.2 |
+
+- **Pré-condições** (qualquer falha → todos os requisitos I, preservando no JSON o resultado que teriam): nmap e curl presentes (versões registradas), CA legível, **alvo não é endereço local** e **origem = 10.99.0.2** (garante que roda no netns, não no host), varredura completa.
+- **R2** usa o mesmo handshake da requisição do R1 (sem conexão extra).
+- **Execução:** `make verificar` (configuração atual) ou `make validar-cenarios` (12 configurações, um relatório por configuração em `resultados/validacao_cenarios_<ts>/<cfg>/`). `make testes` roda os unitários (sem rede, sem root — usado no CI).
+- **Teste pelo host** (sem netns, C0): pré-condição `alvo_nao_local` falha → INCONCLUSIVO, como esperado; sem a anulação, os cinco requisitos dariam A e as 6 variantes de bypass 403 sem marcador. Duração ~0,3 s em C0.
