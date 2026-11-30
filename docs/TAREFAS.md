@@ -33,11 +33,11 @@
 - [x] T20 Testes unitários (`unittest`) com XMLs de fixture: open/closed/filtered, varredura incompleta, exit 60, 502, divergência — 29/11 (24 testes, gabarito sintético)
 
 ## F4 — Orquestração e evidências (05–06/12)
-- [ ] T21 ⭐ `experimento/coletar_gabarito.sh` (antes/depois, contadores do iptables)
-- [ ] T22 ⭐ `experimento/executar_matriz.sh` (12 configurações × N repetições, limpeza entre configurações)
-- [ ] T23 ⭐ `experimento/comparar_gabarito.py` → `resumo.csv`, `resumo.md`, `metricas.json`
+- [x] T21 ⭐ `experimento/coletar_gabarito.sh` (antes/depois, contadores do iptables)
+- [x] T22 ⭐ `experimento/executar_matriz.sh` (12 configurações × N repetições, limpeza entre configurações)
+- [x] T23 ⭐ `experimento/comparar_gabarito.py` → `resumo.csv`, `resumo.md`, `metricas.json`
 - [ ] T24 `experimento/capturar.sh` (pcaps de C0/443, C1/8090, M2 DROP × REJECT)
-- [ ] T25 ⭐ `experimento/demo_ao_vivo.sh` (passos com pausa) + alvos no `Makefile`
+- [x] T25 ⭐ `experimento/demo_ao_vivo.sh` (passos com pausa) + alvos no `Makefile`
 
 ## F5 — CI (06–07/12)
 - [ ] T26 Workflow: job de testes unitários
@@ -61,3 +61,4 @@
 | 28/11/2026 | T14, T15 | Overrides c1/m1/c2/c3/vproxy, `aplicar.sh`, firewall com comentário `lab-csi308:*`. Nginx com `resolver` do Docker (C4 = 502 imediato). Conferido pelo host: C0, C1, M1, C2, C3, C4, V-proxy como esperado. Conferência pelo netns: 12/12 conforme o gabarito; M0 com contador 0 e marcador vazando, M2 DROP filtered × REJECT closed, M3 com contador 0 (M1 já remove o DNAT) |
 | 29/11/2026 | T16, T17–T20 | Verificador (coleta/regras/CLI) + 24 testes unitários OK. T16: bypass no R5; M0-ufw adiado; M2-mal-escopada e C3b descartados. Máquina reiniciada: lab e netns precisaram ser recriados (sem restart automático, de propósito) |
 | 29/11/2026 | F3 (validação) | Verificador pelo netns nas 12 configurações: 12/12 iguais ao §6.2 (inclusive por requisito). M2 DROP é a mais lenta (5,6 s) |
+| 29/11/2026 | T21–T23, T25 | Matriz oficial 12 × 3 (234 s): VP 21, VN 15, FP 0, FN 0; 180/180 requisitos iguais ao §6.2; estado real = tabela em 36/36. M0 com 0 pacotes em todas; M2 DROP 6, REJECT 2. Demo pronta (ensaio pendente, T32) |

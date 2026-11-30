@@ -464,3 +464,37 @@ Observações para a apresentação e para o verificador:
 | vproxy | REPROVADO | AAAAR | 0,22 s |
 
 Motivos registrados batem com a intenção de cada cenário (ex.: C1 "API respondeu diretamente na 8090: HTTP 200, com o marcador da rota interna"; C3 "certificado rejeitado (curl 60)" e R1/R3/R5 inconclusivos; C4 R3 "porta fechada não prova mitigação"). Nenhum falso positivo/negativo nesta repetição; a contagem oficial (3 repetições + gabarito) é a F4.
+
+## 17. Experimento — F4 (29/11/2026)
+
+| Script | Papel |
+|---|---|
+| `experimento/coletar_gabarito.sh` | Estado real do host: `docker inspect`, `docker port`, compose efetivo, `ss -tlnp`, `iptables -S/-L -v` de INPUT/DOCKER-USER/FORWARD e nat DOCKER (com contadores). `--ambiente`: versões, backend do firewall do Docker, UFW, `br_netfilter` |
+| `experimento/executar_matriz.sh` | 12 configurações × N (padrão 3), repetições **intercaladas**; cada execução reaplica a configuração do zero e registra gabarito antes/depois, relatório, tempos (`execucao.json`) |
+| `experimento/comparar_gabarito.py` | Três fontes: verificador × tabela do §6.2 (`gabarito_esperado.json`) × gabarito **derivado só do estado real** (docker inspect + iptables, sem olhar a tabela). Gera `resumo.md` (tabela dos slides), `resumo.csv`, `metricas.json`: VP/VN/FP/FN, concordância por requisito, duração média ± dp, pacotes que casaram com cada regra durante a verificação (depois − antes) |
+| `experimento/capturar.sh` | pcaps em `veth-lab` (dumpcap) + conferência automática com `tshark` |
+| `experimento/demo_ao_vivo.sh` | Roteiro do §9.2 com pausa por passo (`make demo`) |
+
+**Matriz oficial (`make matriz`, `resultados/matriz_20261129_194140/`)** — 36 execuções em 234 s:
+
+- **Globais:** VP 21 · VN 15 · **FP 0 · FN 0** · inconclusivos 0 → acurácia 100%.
+- **Por requisito:** 180/180 iguais ao §6.2; 21/21 violações detectadas; 12 requisitos I, todos previstos (C3 e C4).
+- **Estado real × tabela:** 36/36 execuções com o laboratório na configuração pretendida; nenhuma pré-condição falhou; nenhuma configuração variou entre repetições.
+- Ambiente: Ubuntu 24.04.5, kernel 7.0.0-44, Docker 29.10.1, Compose v5.8.0, iptables 1.8.10 (nf_tables), Nmap 7.94, curl 8.5.0, Python 3.12.3.
+
+| Configuração | Global (3×) | R1..R5 | Verificador (média ± dp) | Pacotes na regra |
+|---|---|---|---|---|
+| C0 | APROVADO | AAAAA | 0,49 ± 0,05 s | — |
+| C1 | REPROVADO | AARAA | 0,44 ± 0,08 s | — |
+| C1 + M0 DROP | REPROVADO | AARAA | 0,46 ± 0,04 s | **0/0/0** |
+| C1 + M0 REJECT | REPROVADO | AARAA | 0,35 ± 0,19 s | **0/0/0** |
+| C1 + M1 | APROVADO | AAAAA | 0,48 ± 0,01 s | — |
+| C1 + M2 DROP | APROVADO | AAAAA | 5,70 ± 0,04 s | 6/6/6 |
+| C1 + M2 REJECT | APROVADO | AAAAA | 0,46 ± 0,03 s | 2/2/2 |
+| C1 + M3 | APROVADO | AAAAA | 0,47 ± 0,02 s | 0/0/0 (M1 já remove o DNAT externo) |
+| C2 | REPROVADO | AAARA | 0,37 ± 0,06 s | — |
+| C3 | REPROVADO | IRIAI | 0,36 ± 0,09 s | — |
+| C4 | REPROVADO | RAIAA | 0,33 ± 0,13 s | — |
+| V-proxy | REPROVADO | AAAAR | 0,51 ± 0,12 s | — |
+
+Leitura para a apresentação: **M0 nunca é tocada** (0 pacotes em 6 execuções) enquanto o marcador vaza; M2 é tocada sempre (DROP: SYN + retransmissões do Nmap/curl; REJECT: 2 pacotes respondidos com RST). M2 DROP custa ~5 s a mais ao verificador por causa do timeout de conexão — mesma diferença que um atacante vê (filtered × closed).
