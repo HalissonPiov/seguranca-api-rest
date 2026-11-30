@@ -36,7 +36,7 @@
 - [x] T21 ⭐ `experimento/coletar_gabarito.sh` (antes/depois, contadores do iptables)
 - [x] T22 ⭐ `experimento/executar_matriz.sh` (12 configurações × N repetições, limpeza entre configurações)
 - [x] T23 ⭐ `experimento/comparar_gabarito.py` → `resumo.csv`, `resumo.md`, `metricas.json`
-- [ ] T24 `experimento/capturar.sh` (pcaps de C0/443, C1/8090, M2 DROP × REJECT)
+- [x] T24 `experimento/capturar.sh` (pcaps de C0/443, C1/8090, M2 DROP × REJECT)
 - [x] T25 ⭐ `experimento/demo_ao_vivo.sh` (passos com pausa) + alvos no `Makefile`
 
 ## F5 — CI (06–07/12)
@@ -62,3 +62,4 @@
 | 29/11/2026 | T16, T17–T20 | Verificador (coleta/regras/CLI) + 24 testes unitários OK. T16: bypass no R5; M0-ufw adiado; M2-mal-escopada e C3b descartados. Máquina reiniciada: lab e netns precisaram ser recriados (sem restart automático, de propósito) |
 | 29/11/2026 | F3 (validação) | Verificador pelo netns nas 12 configurações: 12/12 iguais ao §6.2 (inclusive por requisito). M2 DROP é a mais lenta (5,6 s) |
 | 29/11/2026 | T21–T23, T25 | Matriz oficial 12 × 3 (234 s): VP 21, VN 15, FP 0, FN 0; 180/180 requisitos iguais ao §6.2; estado real = tabela em 36/36. M0 com 0 pacotes em todas; M2 DROP 6, REJECT 2. Demo pronta (ensaio pendente, T32) |
+| 30/11/2026 | T24 | Capturas OK: C0 só TLS (SNI visível), C1 marcador e token em texto claro, C2 senha fictícia no POST, M2 DROP 6 SYN sem resposta × REJECT RST em 70 µs. Troca tcpdump → dumpcap (AppArmor) e saída por stdout ($HOME 750) |

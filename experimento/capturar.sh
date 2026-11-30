@@ -24,10 +24,16 @@ capturar() {  # capturar <arquivo> <filtro BPF> <comando de tráfego...>
   local arq="$D/$1" filtro="$2"; shift 2
   # dumpcap (Wireshark) em vez de tcpdump: no Ubuntu 24.04 o tcpdump roda confinado pelo AppArmor
   # (perfil usr.bin.tcpdump sem regra de signal) e nem o root consegue encerrá-lo com kill -INT.
-  dumpcap -q -i "$VETH_HOST" -f "$filtro" -F pcap -w "$arq" 2>/dev/null & local pid=$!
+  # Saída por stdout: como root, o dumpcap abre a interface e descarta as demais capabilities
+  # (inclusive DAC_OVERRIDE), então não consegue gravar dentro de um $HOME 750. Quem grava é o shell.
+  dumpcap -q -P -i "$VETH_HOST" -f "$filtro" -w - >"$arq" 2>"$arq.err" & local pid=$!
   sleep 1
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "   !! dumpcap não ficou capturando ($1):"; sed 's/^/      /' "$arq.err"; return 1
+  fi
   "$@" >/dev/null 2>&1 || true
   sleep 1; kill -INT "$pid"; wait "$pid" 2>/dev/null
+  rm -f "$arq.err"   # só fica em caso de falha (acima)
   echo "   $(basename "$arq"): $(tshark -r "$arq" 2>/dev/null | wc -l) pacotes"
 }
 ts() { tshark -r "$D/$1" "${@:2}" 2>/dev/null; }
@@ -45,13 +51,13 @@ echo "== C1: API direta na 8090"
 "$RAIZ/lab/aplicar.sh" c1 >/dev/null 2>&1
 capturar c1_8090_direto.pcap "tcp port 8090" "${NS[@]}" curl -sS -m 5 "http://$IP_HOST:8090/interno/diagnostico"
 echo "   requisição: $(ts c1_8090_direto.pcap -Y http.request -T fields -e http.request.method -e http.request.uri)"
-echo "   em texto claro: $(ts c1_8090_direto.pcap -q -z follow,tcp,ascii,0 | grep -oE 'LAB-DIAG-MARCADOR[A-Z0-9-]*|TOKEN-FICTICIO-[0-9]+' | sort -u | tr '\n' ' ')"
+echo "   em texto claro: $(ts c1_8090_direto.pcap -q -z follow,tcp,ascii,0 | grep -oE 'LAB-DIAG-MARCADOR[A-Za-z0-9-]*|TOKEN-FICTICIO-[0-9]+' | sort -u | tr '\n' ' ')"
 
 echo "== C2: login por HTTP na 80"
 "$RAIZ/lab/aplicar.sh" c2 >/dev/null 2>&1
 capturar c2_80_login.pcap "tcp port 80" "${NS[@]}" curl -sS -m 5 --resolve "$NOME:80:$IP_HOST" \
   -H 'Content-Type: application/json' -d "$LOGIN" "http://$NOME/api/usuarios/login"
-echo "   corpo do POST: $(ts c2_80_login.pcap -Y 'http.request.method==POST' -T fields -e http.file_data | head -1)"
+echo "   corpo do POST: $(ts c2_80_login.pcap -Y 'http.request.method==POST' -T fields -e http.file_data | head -1 | xxd -r -p)"
 
 echo "== C1+M2 DROP x REJECT na 8090"
 "$RAIZ/lab/aplicar.sh" c1-m2-drop >/dev/null 2>&1

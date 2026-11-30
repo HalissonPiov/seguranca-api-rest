@@ -498,3 +498,18 @@ Motivos registrados batem com a intenção de cada cenário (ex.: C1 "API respon
 | V-proxy | REPROVADO | AAAAR | 0,51 ± 0,12 s | — |
 
 Leitura para a apresentação: **M0 nunca é tocada** (0 pacotes em 6 execuções) enquanto o marcador vaza; M2 é tocada sempre (DROP: SYN + retransmissões do Nmap/curl; REJECT: 2 pacotes respondidos com RST). M2 DROP custa ~5 s a mais ao verificador por causa do timeout de conexão — mesma diferença que um atacante vê (filtered × closed).
+
+**Capturas (`make capturas`, `resultados/capturas_20261130_094833/`)** — em `veth-lab`, conferidas com `tshark`:
+
+| Arquivo | O que mostra |
+|---|---|
+| `c0_443_tls.pcap` (48 pacotes) | GET de produtos + login por HTTPS: só o SNI `ecommerce.lab` e os handshakes (2 ClientHello/ServerHello) ficam legíveis; 0 ocorrências de marcador ou senha |
+| `c1_8090_direto.pcap` (12) | `GET /interno/diagnostico` direto na API; resposta em texto claro com `LAB-DIAG-MARCADOR-FICTICIO-7f3a` e `TOKEN-FICTICIO-0000` |
+| `c2_80_login.pcap` (10) | POST de login por HTTP: corpo `{"email":"maria@gmail.com","senha":"1234"}` (usuário fictício do seed) legível |
+| `m2_drop_8090.pcap` (6) | 6 SYN do cliente, ~1 s de intervalo, nenhuma resposta → Nmap *filtered*, curl espera o timeout |
+| `m2_reject_8090.pcap` (2) | 1 SYN e 1 RST/ACK do host em **70 µs** → Nmap *closed*, falha imediata |
+
+Percalços da captura (para o §14/relatório):
+
+- O tcpdump do Ubuntu 24.04 roda confinado pelo AppArmor (perfil `usr.bin.tcpdump` sem regra de `signal`): **nem o root consegue encerrá-lo** com `kill`. Trocado por `dumpcap`, que não tem perfil AppArmor.
+- O `dumpcap` rodado como root abre a interface e depois descarta as outras capabilities, inclusive DAC_OVERRIDE. Com o `$HOME` em modo 750 ele não consegue criar o arquivo. Solução: `-w -` e o shell grava.
