@@ -48,6 +48,7 @@ echo "Restaurando C0..."
 "$RAIZ/lab/aplicar.sh" c0 > "$D/restaurar_c0.log" 2>&1 || echo "!! falha ao restaurar C0 (ver $D/restaurar_c0.log)"
 echo "{\"duracao_matriz_s\": $(dif "$t_matriz" "$(agora)"), \"repeticoes\": $N}" > "$D/matriz.json"
 
-python3 -I "$RAIZ/experimento/comparar_gabarito.py" "$D"
+python3 -I "$RAIZ/experimento/comparar_gabarito.py" "$D"; rc_comparacao=$?
 [[ -n ${SUDO_UID:-} ]] && chown -R "$SUDO_UID:$SUDO_GID" "$D"
 echo "Resultados: $D"
+exit "$rc_comparacao"   # != 0 se houve FP/FN (o CI usa isso para falhar)

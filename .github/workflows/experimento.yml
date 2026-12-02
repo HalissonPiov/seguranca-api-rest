@@ -1,0 +1,88 @@
+# CI do experimento (PLANEJAMENTO §7, T26–T27). Complementa a execução local, não a substitui.
+#   testes      — testes unitários do verificador (sem rede, sem root)
+#   laboratorio — sobe o laboratório no runner, cria o host cliente (netns) e roda a matriz
+#                 com 1 repetição; falha se houver falso positivo/negativo. Resultados = artifact.
+name: experimento
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: experimento-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes unitários do verificador
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 --version
+      - run: make testes
+
+  laboratorio:
+    name: Laboratório (netns + matriz, 1 repetição)
+    needs: testes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # Subconjunto do §7 seria c0 c1 c1-m0-drop c1-m2-drop c2; como o custo dominante é o
+      # build das imagens, o runner roda as 12 configurações (~2 min a mais).
+      CONFIGS: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ferramentas (nmap) e ambiente do runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nmap >/dev/null
+          docker version --format 'Docker cliente {{.Client.Version}} / servidor {{.Server.Version}}'
+          docker compose version
+          sudo iptables --version
+          nmap --version | head -1
+          curl --version | head -1
+          lsmod | grep br_netfilter || echo "br_netfilter não carregado"
+          sudo ufw status || true
+
+      - name: Certificados e imagens
+        run: make build
+
+      - name: Sobe o laboratório (C0) e o host cliente
+        run: |
+          make lab-up
+          make cliente-up
+
+      - name: Smoke a partir do netns
+        run: make smoke
+
+      - name: Matriz (N=1), comparada com o gabarito
+        run: make matriz N=1 CFG="$CONFIGS"
+
+      - name: Resumo no job
+        if: always()
+        run: |
+          d=$(ls -d resultados/matriz_* 2>/dev/null | tail -1)
+          [[ -n $d && -f $d/resumo.md ]] && cat "$d/resumo.md" >> "$GITHUB_STEP_SUMMARY" \
+            || echo "Matriz sem resumo (ver logs)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Logs dos contêineres (em caso de falha)
+        if: failure()
+        run: |
+          docker compose -f lab/compose.yaml ps -a
+          docker compose -f lab/compose.yaml logs --tail 80
+
+      - name: Publica os resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-matriz-${{ github.run_number }}
+          path: resultados/matriz_*
+          if-no-files-found: warn
+          retention-days: 30

@@ -212,7 +212,8 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 ## 7. CI (GitHub Actions)
 - Runner `ubuntu-24.04`: instala nmap, gera os certificados, faz o build das imagens e cria o netns (o runner tem `sudo` sem senha).
 - Job 1: testes unitários do verificador (XMLs de fixture e saídas simuladas do curl).
-- Job 2: subconjunto da matriz com 1 repetição: **C0, C1, C1+M0, C1+M2** (+ C2 se o tempo permitir). Os resultados sobem como *artifact*.
+- Job 2: matriz com 1 repetição. O plano era o subconjunto **C0, C1, C1+M0, C1+M2 (+ C2)**; como o custo dominante é o build das imagens, o runner roda **as 12 configurações** (~2 min a mais). O job **falha se houver FP/FN** (`executar_matriz.sh` devolve o código do comparador), publica o `resumo.md` no resumo da execução e sobe `resultados/matriz_*` como *artifact* (30 dias).
+- Arquivo: `.github/workflows/experimento.yml` — dispara em push para `main`/`feat/**`, pull request e manualmente (`workflow_dispatch`). Passos do job 2: `apt install nmap` → `make build` → `make lab-up` → `make cliente-up` → `make smoke` → `make matriz N=1`.
 - Registrar a versão do Docker do runner (pode ser diferente da local). O CI **complementa** a execução local e não a substitui.
 - Ajuste em relação ao pré-projeto: lá o CI usaria "contêiner cliente em rede distinta". Com a D1, o CI usa o mesmo netns, que é mais fiel, e a sonda em edge continua igual.
 
@@ -236,25 +237,32 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 ## 9. Execução final e apresentação
 
 ### 9.1 Antes da apresentação: execução que gera os dados (rodar em 8–9/12)
-1. `make limpar && make build` (imagens prontas, certificados gerados).
-2. `make matriz REPETICOES=3` grava em `resultados/<timestamp>/`:
-   - `execucoes/*.json` (um por execução), `nmap/*.xml`, `gabarito/*`, `pcap/*.pcap`;
-   - `resumo.csv` e `resumo.md` (tabela comparativa: configuração × requisitos × global esperado × obtido × duração);
-   - `metricas.json` (violações detectadas, falsos positivos/negativos, inconclusivos, tempos).
-3. Abrir os pcaps no Wireshark e fazer **capturas de tela** (marcador em texto claro em C1 × TLS em C0; DROP × REJECT).
+1. `make build` (imagens prontas, certificados gerados) e `make lab-up` (laboratório em C0).
+2. `make matriz` (N=3 por padrão) grava em `resultados/matriz_<timestamp>/`:
+   - `ambiente/` (versões, backend de firewall, UFW, `br_netfilter`);
+   - `r<rep>_<config>/`: `relatorio.json`, `nmap.xml`, `verificador.log`, `aplicar.log`, `gabarito_antes/`, `gabarito_depois/`, `execucao.json` (tempos);
+   - `resumo.md` (tabela dos slides), `resumo.csv`, `metricas.json` (VP/VN/FP/FN, concordância por requisito, inconclusivos, tempos, pacotes por regra).
+   `make comparar DIR=resultados/matriz_...` recalcula o resumo sem rodar nada.
+3. `make capturas` gera os pcaps em `resultados/capturas_<timestamp>/`; abrir no Wireshark e fazer **capturas de tela** (marcador em texto claro em C1 e senha no POST em C2 × só TLS em C0; DROP × REJECT).
 4. Rodar o workflow no GitHub e guardar o link da execução verde.
 5. **Gravar um vídeo de backup** da demo ao vivo (OBS ou `asciinema`), caso algo falhe no dia.
 6. Levar para os slides: tabela 6.2 obtida, contador do M0 = 0 × contador do M2 > 0, prints do Wireshark e métricas.
 
 **Checklist da véspera:** imagens já construídas; `nmap` instalado; `make cliente-up` testado; `resultados/` do ensaio final copiado para um lugar seguro; bateria e rede conferidas; navegador com a CA importada (para mostrar a loja em `https://ecommerce.lab`, com `ecommerce.lab` no `/etc/hosts` apontando para 10.99.0.1 ou 127.0.0.1).
 
-### 9.2 Durante a apresentação: demo ao vivo (~5–7 min, `experimento/demo_ao_vivo.sh` com pausas)
-1. **C0**: `docker compose ps` e `docker port` (só a 443). Abrir a loja no navegador por HTTPS. Verificador → **APROVADO**.
-2. **C1**: subir com `8090:8090`. No netns, `curl http://10.99.0.1:8090/interno/diagnostico` → **marcador vaza**; pelo proxy, `https://ecommerce.lab/api/interno/diagnostico` → 403. Verificador → **REPROVADO (R3)**.
-3. **M0**: regra em INPUT → o acesso continua. Mostrar `iptables -t nat -L DOCKER -n` (o DNAT) e o **contador da regra INPUT em 0**. Explicar PREROUTING → FORWARD.
-4. **M2**: regra em DOCKER-USER → Nmap *filtered*, contador subindo, HTTPS ainda funciona. Verificador → **APROVADO**.
-5. *(Se houver tempo)* tcpdump ao vivo na `veth-lab` mostrando o HTTP legível na 8090.
-6. Fechar com a tabela e as métricas da execução completa (9.1). **Plano B**: se algo falhar, usar o vídeo gravado e os resultados prontos.
+### 9.2 Durante a apresentação: demo ao vivo (`make demo`, ensaiada em 01/12: 6 min 31 s com o passo opcional)
+Antes do script (manual, opcional): abrir a loja no navegador por `https://ecommerce.lab` para mostrar o sistema funcionando.
+
+0. **Topologia**: endereço do host cliente (10.99.0.2).
+1. **C0**: `docker compose ps` (só a 443 publicada). Verificador → **APROVADO**.
+2. **C1**: `8090:8090`. No netns, `curl http://10.99.0.1:8090/interno/diagnostico | jq .` → **marcador e token vazam**. Verificador → **REPROVADO (R3)**.
+3. **M0**: regra em INPUT → o acesso continua; **contador da regra em 0**.
+4. **Por quê**: regra de DNAT da 8090 na nat/DOCKER; explicar PREROUTING → FORWARD → DOCKER-USER.
+5. **M2**: regra em DOCKER-USER → curl com timeout, Nmap *filtered*, contador > 0. Verificador → **APROVADO** (a loja segue pela 443). ~15 s de espera: hora de explicar o `--ctorigdstport`.
+6. *(Opcional, `p` pula)* **V-proxy**: sem a restrição no Nginx, a rota interna vaza pela 443 → **REPROVADO (R5)**.
+7. Volta ao C0. Fechar com a tabela e as métricas da matriz (9.1). **Plano B**: vídeo gravado e resultados prontos.
+
+Na pausa: `[Enter]` segue, `p` pula o passo, `q` sai (`make cenario CFG=c0` restaura). Cada passo tem duas pausas: no título (para poder pular) e depois do resultado.
 
 ---
 
