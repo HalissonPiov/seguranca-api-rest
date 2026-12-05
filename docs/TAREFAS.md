@@ -47,7 +47,7 @@
 - [ ] T28 ⭐ Matriz completa com 3 repetições, conferida contra o gabarito
 - [ ] T29 ⭐ Prints do Wireshark e tabela final para os slides
 - [ ] T30 ⭐ Vídeo de backup da demo ao vivo
-- [ ] T31 Atualizar o texto (relatório/README) com os desvios do §11 do planejamento
+- [x] T31 Atualizar o texto (relatório/README) com os desvios do §11 do planejamento
 - [ ] T32 ⭐ Ensaio cronometrado da apresentação + checklist da véspera (§9.1)
 
 ## Registro de execução
@@ -65,3 +65,4 @@
 | 30/11/2026 | T24 | Capturas OK: C0 só TLS (SNI visível), C1 marcador e token em texto claro, C2 senha fictícia no POST, M2 DROP 6 SYN sem resposta × REJECT RST em 70 µs. Troca tcpdump → dumpcap (AppArmor) e saída por stdout ($HOME 750) |
 | 02/12/2026 | T25 (ajuste), T26–T27 | Demo ensaiada (6 min 31 s, tudo conforme); exibição com caminhos relativos e JSON via `jq`. Workflow do CI escrito (testes + laboratório com as 12 configurações N=1); `executar_matriz.sh` passa a sair ≠ 0 com FP/FN. §7, §9.1 e §9.2 atualizados. Pendente: push e execução no GitHub |
 | 05/12/2026 | T26–T27 | CI verde no GitHub: matriz N=1 no runner com 12/12 conforme o gabarito (FP 0, FN 0), contadores iguais aos locais |
+| 05/12/2026 | T31 | §11 reescrito (ambiente, sistema-alvo, regras/cenários, limitações, achados fora do escopo). README com objetivo, resultado, estrutura, requisitos e comandos |

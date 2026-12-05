@@ -282,11 +282,37 @@ Na pausa: `[Enter]` segue, `p` pula o passo, `q` sai (`make cenario CFG=c0` rest
 ---
 
 ## 11. Desvios em relação ao pré-projeto (citar no relatório)
-1. VM Linux externa → **host cliente em namespace de rede** no mesmo computador (D1, detalhado no §12).
-2. Porta da API: o pré-projeto cita **8000**; o sistema original usava 8081. Adotada **8090** para a API e **8091** para o frontend em desenvolvimento (D13). Todas as menções a "porta 8000" no pré-projeto correspondem à **8090** na implementação.
-3. Nome do serviço definido como **`ecommerce.lab`** (D14).
-4. CI com cliente em netns, e não em contêiner de outra rede (§7).
-5. Detalhamento das regras R3 (divergência) e C3 (nome errado), mais as variantes opcionais M0-ufw e M2-mal-escopada.
+
+Revisado em 05/12/2026, com a implementação concluída (F0–F5). O que **não** mudou: pergunta central, cenários C0–C4, mitigações M0–M3, requisitos R1–R5 e a regra global, três repetições por configuração, gabarito independente e as ferramentas da lista do pré-projeto.
+
+### 11.1 Ambiente e infraestrutura
+1. **VM Linux externa → host cliente em namespace de rede** no mesmo computador (D1, justificativa e limitações no §12). O tráfego percorre o mesmo caminho de um host externo (PREROUTING → DNAT → FORWARD), comprovado no spike (§13).
+2. **Porta da API: 8000 → 8090**; frontend em desenvolvimento na 8091 (D13). Toda menção a "porta 8000" no pré-projeto corresponde à **8090**.
+3. Nome do serviço definido como **`ecommerce.lab`** (D14), com CA própria do laboratório.
+4. **CI:** o pré-projeto previa um contêiner cliente em rede Docker distinta e "testes selecionados". O workflow usa **o mesmo netns** (mais fiel) e roda **as 12 configurações com 1 repetição**, falhando se houver FP/FN (§7). O primeiro resultado no GitHub foi idêntico ao local.
+5. **Captura com `dumpcap` em vez de `tcpdump`:** no Ubuntu 24.04 o tcpdump roda confinado pelo AppArmor e não pode ser encerrado por script (§17). Os pcaps são os mesmos e são abertos no Wireshark.
+
+### 11.2 Sistema-alvo (adaptações mínimas, §3.3)
+6. Alterações no código: portas (A0), rota `/interno/diagnostico` com marcador fictício (A2), `baseURL` configurável no frontend (A3). Novos arquivos: Dockerfile da API (A4) e build do frontend dentro da imagem do Nginx (A5).
+7. Só configuração: datasource por variável de ambiente (A1) e **forward headers** do Spring (A6), necessários para o login pelo navegador atrás do Nginx (§14).
+
+### 11.3 Detalhamento das regras e cenários (o pré-projeto deixava em aberto)
+8. **C3 = certificado da CA do laboratório emitido para outro nome** (`outro.lab`), testando o *nome* e não só a CA (D8).
+9. **R4 estrito:** qualquer resposta HTTP na 80, inclusive redirect 301, reprova (D9).
+10. **R3:** resposta HTTP direta na 8090 reprova mesmo com o Nmap indicando *filtered/closed* (divergência anotada no motivo).
+11. **R5 ampliado:** além do 403 sem marcador, 6 variantes de bypass do parser do Nginx; qualquer uma que vaze o marcador reprova.
+12. **Variantes executadas:** DROP e REJECT para M0 e M2, e **V-proxy** (restrição removida do Nginx). M0-ufw, M2-mal-escopada e C3b **não foram executadas** (decisão de 29/11, T16).
+13. **Gabarito com três fontes:** além da tabela §6.2 e das evidências do host, o comparador deriva o vetor esperado só do estado real (`docker inspect` + iptables), confirmando que o laboratório estava na configuração pretendida em cada execução.
+
+### 11.4 Limitações a declarar
+- **IPv6:** desligado no netns e nas redes do laboratório, mas o Docker publica as portas também em `[::]` no host. Fora do escopo (TCP/IPv4), como previa o pré-projeto.
+- **Um único computador:** o netns não reproduz latência nem um roteador intermediário; as conclusões valem para o caminho de pacotes do host Docker.
+- **`br_netfilter` não carregado** no host local: a M2 sem escopo não quebra o tráfego interno aqui (§13); em hosts com o módulo ativo, o `! -i br-edge` é necessário.
+
+### 11.5 Achados fora do escopo (não corrigidos; reforçam a gravidade da exposição direta)
+- `POST /usuarios/login` devolve o usuário **com a senha em texto claro**.
+- `GET /usuarios` lista todos os usuários (a API não tem autenticação nem autorização).
+- Login com senha errada responde **500** (exceção não tratada) em vez de 401.
 
 ---
 
