@@ -215,6 +215,7 @@ O script `comparar_gabarito.py` cruza o global do verificador com o esperado da 
 - Job 2: matriz com 1 repetição. O plano era o subconjunto **C0, C1, C1+M0, C1+M2 (+ C2)**; como o custo dominante é o build das imagens, o runner roda **as 12 configurações** (~2 min a mais). O job **falha se houver FP/FN** (`executar_matriz.sh` devolve o código do comparador), publica o `resumo.md` no resumo da execução e sobe `resultados/matriz_*` como *artifact* (30 dias).
 - Arquivo: `.github/workflows/experimento.yml` — dispara em push para `main`/`feat/**`, pull request e manualmente (`workflow_dispatch`). Passos do job 2: `apt install nmap` → `make build` → `make lab-up` → `make cliente-up` → `make smoke` → `make matriz N=1`.
 - Registrar a versão do Docker do runner (pode ser diferente da local). O CI **complementa** a execução local e não a substitui.
+- **Primeira execução no GitHub (05/12/2026): verde.** Matriz N=1 no runner `ubuntu-24.04`: 12 execuções em 70 s, VP 7 · VN 5 · **FP 0 · FN 0**, 60/60 requisitos iguais ao §6.2, estado real = tabela em 12/12. Contadores iguais aos locais (M0 = 0; M2 DROP = 6; M2 REJECT = 2; M3 = 0). O verificador é mais rápido no runner (0,12–0,22 s; M2 DROP 5,3 s). Versões do runner: ver `ambiente/versoes.txt` no artifact. Link da execução: _(preencher para os slides)_.
 - Ajuste em relação ao pré-projeto: lá o CI usaria "contêiner cliente em rede distinta". Com a D1, o CI usa o mesmo netns, que é mais fiel, e a sonda em edge continua igual.
 
 ---
