@@ -44,8 +44,8 @@
 - [x] T27 Workflow: job de laboratório (netns, matriz completa N=1, falha com FP/FN, upload de artifact)
 
 ## F6 — Execução final e apresentação (08–09/12)
-- [ ] T28 ⭐ Matriz completa com 3 repetições, conferida contra o gabarito
-- [ ] T29 ⭐ Prints do Wireshark e tabela final para os slides
+- [x] T28 ⭐ Matriz completa com 3 repetições, conferida contra o gabarito
+- [~] T29 ⭐ Prints do Wireshark e tabela final para os slides (prints prontos; falta o link do CI no §7)
 - [ ] T30 ⭐ Vídeo de backup da demo ao vivo
 - [x] T31 Atualizar o texto (relatório/README) com os desvios do §11 do planejamento
 - [ ] T32 ⭐ Ensaio cronometrado da apresentação + checklist da véspera (§9.1)
@@ -66,3 +66,4 @@
 | 02/12/2026 | T25 (ajuste), T26–T27 | Demo ensaiada (6 min 31 s, tudo conforme); exibição com caminhos relativos e JSON via `jq`. Workflow do CI escrito (testes + laboratório com as 12 configurações N=1); `executar_matriz.sh` passa a sair ≠ 0 com FP/FN. §7, §9.1 e §9.2 atualizados. Pendente: push e execução no GitHub |
 | 05/12/2026 | T26–T27 | CI verde no GitHub: matriz N=1 no runner com 12/12 conforme o gabarito (FP 0, FN 0), contadores iguais aos locais |
 | 05/12/2026 | T31 | §11 reescrito (ambiente, sistema-alvo, regras/cenários, limitações, achados fora do escopo). README com objetivo, resultado, estrutura, requisitos e comandos |
+| 07/12/2026 | T28, T29 | Matriz final 12 × 3 com o código final (209 s): resultado idêntico ao de 29/11 (FP 0, FN 0, 180/180, 36/36; M0 0, M2 DROP 6, REJECT 2). 6 prints do Wireshark em `docs/apresentacao/` (§17) |

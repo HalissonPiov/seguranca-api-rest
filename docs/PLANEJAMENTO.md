@@ -548,3 +548,24 @@ Percalços da captura (para o §14/relatório):
 
 - O tcpdump do Ubuntu 24.04 roda confinado pelo AppArmor (perfil `usr.bin.tcpdump` sem regra de `signal`): **nem o root consegue encerrá-lo** com `kill`. Trocado por `dumpcap`, que não tem perfil AppArmor.
 - O `dumpcap` rodado como root abre a interface e depois descarta as outras capabilities, inclusive DAC_OVERRIDE. Com o `$HOME` em modo 750 ele não consegue criar o arquivo. Solução: `-w -` e o shell grava.
+
+**Matriz final (T28, 07/12/2026, `resultados/matriz_20261207_164718/`)**: reexecução com o código final (commit `7a74836`) no mesmo ambiente. Foram 36 execuções em 209 s, com resultado idêntico ao da matriz oficial:
+
+- VP 21 · VN 15 · **FP 0 · FN 0**, 180/180 requisitos iguais ao §6.2 e estado real igual à tabela em 36/36;
+- contadores: M0 0/0/0 (DROP e REJECT), M2 DROP 6/6/6, M2 REJECT 2/2/2, M3 0/0/0;
+- verificador: 0,19–0,44 s por configuração, e 5,60 ± 0,02 s em M2 DROP.
+
+Para os slides vale a tabela desta matriz (`resumo.md`). A de 29/11 fica como evidência de reprodutibilidade.
+
+**Prints para os slides (T29, `docs/apresentacao/`)**, abertos no Wireshark a partir de `resultados/capturas_20261130_094833/`:
+
+| Arquivo | Pcap | O que mostra |
+|---|---|---|
+| `01_c1_8090_vazamento_http_stream.png` | `c1_8090_direto.pcap` | Follow HTTP Stream: `GET /interno/diagnostico` direto na 8090 e resposta 200 com marcador e `token_admin` em claro |
+| `02_c2_80_senha_em_claro.png` | `c2_80_login.pcap` | Pacote 4 (POST de login), JSON expandido: `email` e `senha: 1234` legíveis |
+| `03_c0_443_tls_sni.png` | `c0_443_tls.pcap` | Client Hello: extensão `server_name` = `ecommerce.lab`, a única informação de aplicação legível |
+| `04_c0_443_tls_dados_cifrados.png` | `c0_443_tls.pcap` | Lista com *Application Data* e o pacote 10 aberto: só `Encrypted Application Data` |
+| `05_m2_drop_syn_sem_resposta.png` | `m2_drop_8090.pcap` | 6 SYN (5 retransmissões, cerca de 1 s de intervalo) sem nenhuma resposta: *filtered* |
+| `06_m2_reject_rst_imediato.png` | `m2_reject_8090.pcap` | SYN e RST,ACK em 0,000070 s: *closed* |
+
+Sugestão de ordem nos slides: 01 → 02 (o problema), 03 → 04 (o caminho correto), 05 → 06 (a mitigação M2).
